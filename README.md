@@ -1,26 +1,113 @@
 # Throughline
 
-**A private, local-first health map for one patient across multiple US health systems.**
+**One private place for your health history, across US health systems and the parts of your life no portal sees.**
+
+Your MRI report is in MyChart. A specialist’s plan is in another portal. The only copy of your physical therapist’s notes is a scanned PDF on your laptop. You remember the month you could sit through a movie again. None of the three records mentions it.
+
+Throughline starts by putting those records within reach. Over time, you can connect them to what you experienced, what you’re curious about, and what you decided. You can use it without an appointment on the calendar.
+
+*Product spec · v0.5 · December 5, 2026. Proposed behavior with fictional examples. [Integration status](#what-has-been-tested) describes the earlier prototype. This repository contains the spec only.*
+
+## First milestone · Open one homepage and find all three records
+
+You don’t have to organize your history before you can see it. On an empty homepage, choose **Connect Epic**, **Connect athenahealth**, or **Add PDFs**. Start anywhere. As soon as one source returns something, you can open it.
+
+### What home looks like after an import
+
+**All records** · Search titles and available text · Filter by date, source, or type
+
+| Care date | Record | Source | Open |
+| --- | --- | --- | --- |
+| Jun 18, 2025 | Lumbar MRI | UW Health · Epic | Radiology report · images not saved |
+| May 9, 2025 | Follow-up for back pain | Specialist · athenahealth | Visit and linked note |
+| Spring 2024 | Physical therapy discharge summary | Local PDF · 4 pages | Original scan · date supplied by me |
+| Date unknown | Intake form | Local PDF · 2 pages | Original scan · add date |
+
+A compact source list sits above the records. It shows the organization, date range returned, last successful sync, and any gaps. A PDF shows when you added it. **Recently added** shows a scan added today even if the care happened in 2018. Switch back to care dates and it belongs in 2018.
+
+Open any row to read the original document or inspect the source fields for a structured result. Keep your search and scroll position when you close it. An undated scan remains visible. A report without images says so. A source that failed to load never looks like an empty medical history.
+
+### What each action does
+
+**Connect a portal.** Choose the organization and sign in on its own site. Use patient-authorized, read-only SMART on FHIR. Confirm that each account belongs to the same person before combining records. If identity is unclear, keep that import separate. Throughline never collects portal passwords.
+
+Request the minimum patient access needed for identity, encounters, conditions, medications, observations, diagnostic reports, and clinical documents with their attachments. Follow pagination, show what the organization allowed, and identify missing sections. A linked account in MyChart does not guarantee access to outside records. Show only what the connection actually returned.
+
+**Add PDFs.** Choose one or more files from the computer. Keep a local copy of the original bytes and open to any page. Extract existing text locally. A scan with no text opens immediately and remains searchable by title, practice, and date. Let the patient correct those fields without changing the original. Make OCR optional later. Mark unreadable or locked files individually and keep the rest of the batch.
+
+**Refresh.** Start with a manual refresh per organization. Keep the last good data through timeouts, expired access, or partial results. Match records by source, patient, resource type, and source ID. Detect identical PDFs by file hash. If a PDF might describe a portal visit, offer to link them. Never merge on date alone or count a document as another visit.
+
+### When the milestone is done
+
+1. With no portal connected, import a text PDF and a scanned PDF, reload, and open both offline. Find a phrase in the text PDF and a page in the scan. No document content leaves the device.
+2. Connect each vendor separately with an authorized test patient. Verify the returned records against that patient’s sandbox chart. Exercise pagination and an attachment where available. Record any unsupported reads. Fixtures stay labeled and cannot pass this check.
+3. Combine both sources with the PDFs. Repeat the imports. A changed report updates its existing entry, duplicate files add no rows, and distinct same-day visits remain separate.
+4. Interrupt one sync. The homepage identifies the missing data, keeps the previous results readable, and lets the patient retry that source alone.
+5. Export and restore the workspace in a fresh browser profile. Verify the original PDF hashes, source links, and dates. A corrupt backup cannot overwrite a good workspace.
+
+The first browser build uses synthetic PDFs and vendor test accounts. Until authorization works, use clearly labeled sample records to test the homepage. Keep records and search indexes in the browser. Portal authorization and reads contact the selected health system. No Throughline server receives the chart. If a vendor blocks direct browser access, document that limitation and keep the fixture label. Real records require the [privacy checks below](#research-and-implementation-notes).
+
+## What to reuse
+
+Use existing libraries for sign-in, file rendering, and storage. Keep the patient’s corrections, links between sources, and decisions in Throughline’s own portable format. These are proposed dependencies. No packages have been installed.
+
+| Project | Decision | First check |
+| --- | --- | --- |
+| [SMART JS Client](https://github.com/smart-on-fhir/client-js) · Apache-2.0 | Reuse for SMART discovery, authorization code with PKCE, and patient-scoped FHIR requests. Keep registration and endpoint configuration per vendor. | Exercise the [client API](https://docs.smarthealthit.org/client-js/api.html) against both sandboxes. Never embed a client secret. |
+| [Mozilla PDF.js](https://github.com/mozilla/pdf.js) · Apache-2.0 | Bundle the viewer and worker locally. Render scans and extract embedded text. | Open a multipage scan offline with external requests blocked. |
+| [Dexie.js](https://github.com/dexie/Dexie.js) · Apache-2.0 | Use the local IndexedDB library for records, PDF blobs, and import state. Leave cloud sync disabled. | Simulate a quota failure and restore the previous workspace. |
+| [Fasten OnPrem](https://github.com/fastenhealth/fasten-onprem) · GPL-3.0 | Study its multi-provider record organization and import flow. Use as a reference. | Compare its self-hosted design with the browser-only constraint before considering any code reuse. |
+| [Tesseract.js](https://github.com/naptha/tesseract.js) · Apache-2.0 | Later, test local OCR on page images rendered by PDF.js. | Compare the text with the original page. Never turn uncertain handwriting into a confirmed clinical fact. |
+| [OHIF Viewer](https://github.com/OHIF/Viewers) · MIT | Later, evaluate its study viewer and DICOMweb support. | Verify local loading, offline navigation, and original-file export before adopting it. |
+
+Before shipping, pin reviewed versions, check dependencies and notices, and verify network behavior. Keep vendor credentials, patient files, and real responses out of the repository.
+
+## What has been tested
+
+The earlier local prototype used fictional records for the dizziness case. Its December 3 handoff reports the checks below. **No authenticated vendor sandbox chart import has been verified.** No new integration tests ran for this spec.
+
+| Source | Evidence so far | Still unverified |
+| --- | --- | --- |
+| [Epic](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps) | Public SMART discovery and local mock reads, including repeat imports | Patient grant and authenticated sandbox read |
+| [Oracle Health Millennium](https://docs.oracle.com/en/industries/health/millennium-platform-apis/build-smart-on-fhir-apps/) | Later connector. The fictional case uses sample data. | No Oracle-specific fixture test or sandbox result documented |
+| [athenahealth](https://docs.athenahealth.com/api/guides/authorize-endpoint) | Discovery, preview sign-in screen, and local mock reads | Completed patient authorization and chart read |
+
+Epic and athenahealth come first. Oracle Health Millennium follows later. Track discovery, sign-in, patient authorization, and a successful chart read separately for each organization.
+
+## Where this leads
+
+The first homepage answers **“What do I have, and what’s missing?”** The graph will let you ask two more questions of those same records.
 
 > What’s been happening in this part of my body?
 >
 > What’s the whole history of this problem?
 
-You remember the first time you had to sit down halfway through making breakfast. Your cardiologist remembers the workup. Your pharmacist can see the prescription. Your journal says what you actually took. Years later, the question you care about may be one nobody thought to ask at the time.
+Keep **All records** available beside the map. Both views open the same source. No one has to classify a PDF by body system or accept an AI interpretation to find it. The graph, research assistant, imaging viewer, Year in Review, and sharing below are later work.
 
-Even if every portal shared every record, you’d still be missing the years before the first visit, the things you tried on your own, and the difference between feeling better and getting your life back.
+## Keep the images behind the report
 
-Throughline gives you a place to put those pieces together. Follow a symptom across specialties, ask AI to look for a pattern you missed, read the evidence for an idea, and keep track of what changed your mind. You can do all of that without an appointment on the calendar.
+A radiologist’s report and the scan it describes are separate things. In the first version, opening the MRI row shows the report and whether a source link is available. Later, the same row becomes the place to keep a portable copy of the study.
 
-*Product spec · v0.4 · December 5, 2026. The examples are fictional. This repository describes the proposed app. [What’s been tested](#what-has-been-tested) covers the earlier prototype.*
+| What the patient sees | What Throughline can verify |
+| --- | --- |
+| Report only | The report is here. We have no verified image access. |
+| View at source | A portal offers a viewer. Access may expire. |
+| Copy requested | The patient recorded a request. Keep the date and destination. |
+| Saved on this device | Local DICOM files reopen offline. Show the series received and flag missing files when a source inventory exists. Otherwise label completeness unknown. |
 
-## Start with your own words
+At [UW Health](https://www.uwhealth.org/medical-records), many radiology results open PowerShare through MyChart. A patient can download available exams there. Other practices may require a manual request. A [FHIR ImagingStudy](https://hl7.org/fhir/R4/imagingstudy.html) can describe a study or point to an endpoint. It does not grant permission to retrieve the images.
+
+For the installed app, import original DICOM folders or archives into encrypted local storage. Preserve the files for export and backup. Load previews on demand. Match a study to its report by identifiers, ask about uncertain matches, and keep personal annotations separate. A patient should be able to compare two scans beside their reports and symptom history even after losing portal access. Automatic retrieval depends on an authorized [DICOMweb service](https://dicom.nema.org/medical/dicom/2025a/output/chtml/part18/chapter_10.html).
+
+## The longer-term experience
+
+### Start with your own words
 
 > “I get dizzy when I stand up.”
 
 Save that sentence. You don’t need a diagnosis, a body system, or even an exact start date. Add what you remember about breakfast. That’s the first point on your map.
 
-The home screen is an interactive graph in the spirit of Obsidian. It opens on a small neighborhood of labeled connections. As records arrive, you can follow the same history in two directions.
+The map on the homepage is an interactive graph in the spirit of Obsidian. It opens on a small neighborhood of labeled connections. As records arrive, you can follow the same history in two directions.
 
 | Start in | Follow the map |
 | --- | --- |
@@ -123,7 +210,7 @@ That July entry should be visible the next time you ask about your back. The app
 
 - **A paper chart arrives.** Attach a scan and check the transcription against the page. Two dated gym PT visits and a duplicate scan add two visits. The new dates may change the commute hypothesis. Show exactly what changed and let the patient revisit it.
 - **A portal catches up.** Link a private note written after a visit to the encounter that arrived later. Keep the original account, whether the problem improved, and whether you’d see that clinician again. Feedback stays private.
-- **A source is missing.** Show each practice’s coverage, last successful sync, and gaps. Distinguish an empty search from a disconnected practice or partial import. Draft a paper request and track the reply. At the bottom of Sources, **Request integration** accepts either a practice or an EHR name. The browser study saves it locally and says “Nothing sent.”
+- **A source is missing.** Show each practice’s coverage, last successful sync, and gaps. Distinguish an empty search from a disconnected practice or partial import. Draft a paper request and track the reply. At the bottom of Sources, **Request integration** accepts either a practice or an EHR name. The study saves it locally and says “Nothing sent.”
 - **A year passes.** Open **Year in Review** for a scrollable recap or a quiet list. Explore completed visits by specialty, tap a count to see its visits, and choose your own milestones. “I sat through a movie again” can belong here even if no clinician heard about it. Mark partial years. Fewer appointments alone say nothing about recovery.
 
 ## When you want another person involved
@@ -145,21 +232,9 @@ The target is a revocable, expiring browser link. Revocation stops future access
 
 A future consent-based scribe follows the same rule. Start with a synthetic transcript. Let the patient inspect, edit, approve, or discard its private draft. Live recording and writing to an EHR stay out of scope.
 
-## What has been tested
+## Later patient study
 
-The earlier local prototype used fictional records for the dizziness case. Its December 3 handoff reports the checks below. **No authenticated vendor sandbox chart import has been verified.** No new integration tests ran for this spec.
-
-| Source | Evidence so far | Still unverified |
-| --- | --- | --- |
-| [Epic](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps) | Public SMART discovery and local mock reads, including repeat imports | Patient grant and authenticated sandbox read |
-| [Oracle Health Millennium](https://docs.oracle.com/en/industries/health/millennium-platform-apis/build-smart-on-fhir-apps/) | Target connector. The fictional case uses sample data. | No Oracle-specific fixture test or sandbox result documented |
-| athenahealth | Discovery, preview sign-in screen, and local mock reads | Completed patient authorization and chart read |
-
-Epic and Oracle Health Millennium are the first targets for patient-authorized, read-only SMART on FHIR. Request only the access the selected feature needs. Show coverage per organization. Signing in to one portal cannot establish that you have every outside record.
-
-## How we’ll know the first version works
-
-The proposed browser study uses synthetic records, scripted conversations labeled as examples, and local storage. No live AI or patient data. Compare Throughline with folders and search on matched cases. Start with eight people who manage care across practices. Alternate the order and include time spent correcting the app.
+After the import milestone, a separate study of the map and assistant uses synthetic records, scripted conversations labeled as examples, and local storage. No live AI or patient data. Compare Throughline with folders and search on matched cases. Start with eight people who manage care across practices. Alternate the order and include time spent correcting the app.
 
 | Give someone this task | What success looks like |
 | --- | --- |
