@@ -1,141 +1,188 @@
 # Throughline product specification
 
-Draft 0.2 · 4 December 2026 · Proposed browser study. Awaiting approval.
+Draft 0.3 · 4 December 2026 · Proposed browser study. Awaiting approval.
 
-**PROPOSED LAUNCH • PATIENT FAQ**
+**THROUGHLINE   /   PRODUCT PROPOSAL**
 
-## One page for your next appointment
+## Eight years of care reduced to yes or no
 
-> "My back has hurt since 2018. What have I tried, what changed, and what should I ask next?"
+> “Have you tried physical therapy?”
 
-Throughline brings clinic notes, paper records, and your own observations into one history. Pick a concern and a goal. Check the answer against the original passages, correct it, and choose what your clinician sees.
+Sam has had back pain since 2018. Tomorrow she sees a new clinician. The intake form gives her two boxes, yes and no.
 
-### What would I bring to the visit?
+She checks yes. That leaves out the part that could change the conversation.
 
-This fictional brief shows what a patient could print. Each row opens its source in the app.
+The first time, she went to a clinic for six sessions. Sitting through a meeting still hurt. Years later, she worked with a therapist at her gym. For a while she could sit through an entire meeting. Then the pain returned.
 
-| My goal | Sit through a full meeting without a break. |
+A recent clinic note says “PT without lasting benefit.” She agrees with every word. She still wants the new clinician to know the difference between those two experiences.
+
+### Who has this problem?
+
+Sam is a fictional patient. She represents people who see several clinicians for one persistent problem. Each office kept its own record. Only Sam saw the whole sequence.
+
+The clinic has attendance records. The gym therapist has a paper chart. Sam’s journal is the only place she wrote down what changed at work. Today she has to find those pieces, reconcile them, and retell the story at every new office.
+
+### What should Throughline do for her?
+
+Give Sam a history she can question and correct over time. Start with what she needs to know tomorrow. Keep what she learns for the next visit.
+
+> “Which PT helped me sit longer, and how long did that last?”
+
+The first version succeeds if Sam can answer that question, show where the answer came from, and update it later without reconstructing either course of care.
+
+**01   /   THE EVENING BEFORE THE VISIT**
+
+## Find the two courses of care
+
+> Sam opens Throughline with ten minutes to spare. She knows what she wants to ask. She cannot remember which year she saw the second therapist.
+
+### Start with the question
+
+Sam asks about PT for her back. Throughline searches visit notes, scanned pages, and her own writing. It groups related entries by course of care. She can open the full timeline without losing the question.
+
+| What Sam sees first | Why it appears |
 | --- | --- |
-| Onset | I remember pain starting in spring 2018. My earliest clinic note here dates to 2020. |
-| What I tried | A clinician suggested physical therapy in 2020. The 2023 attendance log lists six sessions. I still need the discharge report. |
-| What changed | In 2024 I wrote that I could sit longer. I changed my desk and exercises together, so I cannot tell which helped. |
-| Still open | A 2026 plan mentions acupuncture. I have no record of a session. |
-| For this visit | Who can review the earlier plans with me? How would we measure whether the next treatment helps me sit longer? |
+| 2020 · PT discussed | A primary care note recommends PT. There is no attendance record for that year. |
+| 2021 · Six clinic sessions | The clinic log lists six dates. The discharge note says sitting tolerance was unchanged. |
+| 2024 · A gap | A journal entry mentions exercises at the gym. No gym records are connected. |
 
-### Can I challenge the answer?
+### Let her fill one gap
 
-Yes. Add a dated correction beside the passage. Throughline keeps both accounts, updates the history, and flags any saved brief that used the disputed fact.
+Sam selects the journal entry and adds “I saw a PT there that spring.” She can leave the exact date and number of visits blank. The history now shows a second course, labeled as her recollection. The visit count stays unchanged.
 
-### Can it help me compare options?
+She can stop here. If she wants the chart, Throughline drafts a request to the gym. She can mark it sent and attach the reply later. A pending request never blocks the brief.
 
-It can explain who handles a question. A primary care clinician can coordinate plans. A rehabilitation physician can assess function. Neither example implies a referral.
+### Show where the search stopped
 
-For acupuncture, show where guidance differs. WHO conditionally supports needling for chronic primary low back pain on low-certainty evidence. NICE advises against acupuncture for low back pain with or without sciatica. Duration alone cannot establish which diagnosis fits.
+Alongside the answer, Sam sees which sources were searched, the dates they cover, and when each last updated. A disconnected clinic, an incomplete import, and a search with no matches have different labels.
+
+For a practice she wants to connect, Request integration sits at the bottom of Sources. Either the practice name or the record system is enough. The study saves one request locally and tells her it has not been sent.
+
+**02   /   READING THE ANSWER**
+
+## What changed, and what else changed?
+
+> Sam remembers the gym exercises helping. Her journal complicates that answer.
+
+### An example conversation
+
+> Sam    “When could I sit through a meeting again?”
+
+Throughline    “On May 6 you wrote that you left a meeting after 20 minutes. On June 10 you wrote that you stayed for all 45 minutes. By August 2 you were taking breaks again. I can’t tell when the improvement ended between those dates.”
+
+> Sam    “Was that because of the exercises?”
+
+Throughline    “You were doing the exercises in June. Your June 3 entry also mentions a new chair. The entries don’t separate their effects.”
+
+### Let Sam inspect the connection
+
+Each date opens the exact passage. Sam can place a second concern, medication change, or routine beside the back history to see what overlapped. She can link one entry to both histories without copying it. An overlap alone never becomes a cause.
+
+Sam opens the June 3 entry. The chair was at home. The meeting was at work. She adds that detail and removes the chair from the brief. Her original entry stays intact. Throughline flags older drafts that used it.
+
+### When the question goes beyond her records
+
+Sam asks about acupuncture. The answer separates her history from published guidance. A plan lists acupuncture as an option. No session is documented.
+
+WHO conditionally supports needling for chronic primary low back pain on low-certainty evidence. NICE advises against acupuncture for low back pain with or without sciatica. The app cannot infer Sam’s diagnosis from duration.
+
+Sam saves a question for the clinician about which guidance applies to her. If she asks who could assess function, the app can explain a rehabilitation physician’s role without implying she has a referral.
 
 [WHO guideline · B.2](https://www.who.int/publications/i/item/9789240081789/) · [NICE · 1.2.8](https://www.nice.org.uk/guidance/ng59/chapter/recommendations) · [AAPM&R · physiatry](https://www.aapmr.org/about-physiatry/about-physical-medicine-rehabilitation/what-is-physiatry)
 
-**BROWSER STUDY • PROPOSED REQUIREMENTS**
+**03   /   AT THE VISIT AND AFTERWARD**
 
-## What the first study includes
+## Bring one page. Keep the rest private.
 
-> One adult uses a fictional case in one browser. No sign-in, live records, model download, or external sharing.
+> Sam selects “Prepare for tomorrow.” The brief uses the evidence she just checked. She can change any sentence.
 
-### Build the history
-
-Let the patient add a visit, a recollection, or a sample scan with a reviewed transcript. Link each claim to its passage and page. Sort by when care happened. Keep the date of the note and the import date separate.
-
-Show each source’s date range and last successful update. Distinguish no matches, disconnected sources, incomplete searches, partial imports, and items awaiting review.
-
-For paper charts, draft a request. Let the patient mark it sent and attach the reply. At the bottom of Sources, Request integration accepts a practice or an electronic health record system. Combine repeat requests. Show "Saved on this device. Nothing sent."
-
-### Prepare the brief
-
-Label guided answers as scripted. For other questions, offer record search and a way to save the question for the visit. Keep prescriptions separate from doses taken.
-
-Exclude private notes by default. Let the patient edit and preview the exact page before printing. Explain that the app cannot revoke copies saved elsewhere.
-
-### Open Year in Review
-
-Give the recap its own navigation entry. Show scrollable cards or a plain list for reduced motion. Let patients pick a milestone in their own words. Never infer recovery from visit counts.
-
-| Example in one year | What the recap shows |
+| Sam’s visit brief | Back pain since spring 2018, by my recollection |
 | --- | --- |
-| Two completed visits on one day, one PT and one eye care | Two visits. Each specialty gets one. Open either count to see the visit. |
-| A scan repeats the PT visit. A new appointment was canceled. | Still two. Count distinct completed encounters by event ID. Use the same IDs as the timeline. |
-| One more completed visit lacks a specialty. | Three visits. One under Unknown. Mark partial years and qualify first appearances by available history. |
+| What I want | Sit through a 45-minute meeting without leaving. |
+| Clinic PT · 2021 | Six visits. At discharge I still needed breaks. The clinic log and discharge note confirm this. |
+| Gym PT · 2024 | I remember working with a therapist that spring. My journal shows a full meeting on June 10 and breaks again by August 2. I don’t know what made the difference. |
+| What I want to decide | Before we repeat PT, what would we change? How will we tell if it helps? Does acupuncture make sense for me? |
 
-**INTERNAL FAQ • STUDY DESIGN**
+Sam previews the exact page before printing. Private journal passages stay out unless she includes them. Removing a sentence from the brief leaves the history intact. Throughline cannot revoke a copy once exported.
 
-## Does the brief save patients work?
+### Three weeks later, the paper chart arrives
 
-> Compare the time to prepare an accurate brief, including the time spent correcting it.
+The gym sends two dated treatment notes and a scan of the first note. Sam checks the transcription and links both visits to the spring course. Throughline adds two visits. The duplicate scan adds none. The notes confirm attendance. Her journal still supplies the outcome.
 
-### Why test this?
+On her next visit, Sam sees what changed since the last brief. She can accept the new dates without rewriting her account or changing the copy she already printed.
 
-In 2024, 59% of US respondents reported multiple portals or online records. Only 7% used an organizing app. Fragmentation alone tells us little about demand.
+### The same update changes Year in Review
+
+Sam opens 2024 from the main navigation. A scrollable card says “In June, you stayed for the whole meeting.” She chooses whether to keep that milestone. The PT total rises by two. Tapping it opens both visits.
+
+Offer a plain list for reduced motion. Show gaps in coverage. Keep sharing off by default. Sam decides what counts as progress.
+
+**04   /   FIRST PRODUCT DECISION**
+
+## Can Sam use this twice?
+
+> Test the visit tomorrow and the record that arrives later. A polished first summary can hide how much work the next update takes.
+
+### Why test this workflow?
+
+In 2024, 59% of US respondents reported multiple portals or online records. Only 7% used an organizing app. That gap leaves demand unresolved. Patient accounts describe both the value of a binder and the effort of keeping it current.
 
 [Federal HINTS survey](https://healthit.gov/data/data-briefs/individuals-access-and-use-patient-portals-and-smartphone-health-apps-2024/) · [Patient interviews on information management](https://www.jmir.org/2015/6/e137/)
 
-Among 22,889 note readers who answered questions about errors, 21.1% reported a perceived mistake. Patients also describe binders too long for one visit and tracking they cannot sustain. Test whether editing a short brief takes less effort.
-
-[Bell et al. on perceived errors](https://pubmed.ncbi.nlm.nih.gov/32515797/) · [Nature Medicine trial of public use of LLMs](https://www.nature.com/articles/s41591-025-04074-y)
-
 [Patients on medical binders](https://www.reddit.com/r/ChronicIllness/comments/1rxvht9/please_keep_a_medical_binder/) · [One-page summaries](https://www.reddit.com/r/ChronicIllness/comments/1ent41g/) · [Tracking fatigue](https://www.reddit.com/r/cfs/comments/1wigre4/finding_a_way_to_log_everything_i_do/)
 
-Guava imports records. PicnicHealth links answers to evidence. Google Health Coach answers questions about linked records. Fasten offers self-hosting. Our test asks whether adding patient observations changes what people bring to a visit.
+Guava imports records. PicnicHealth links answers to evidence. Google Health Coach answers questions about linked records. Fasten offers self-hosting. The question for Throughline is whether patients can preserve their own account as records change.
 
 [Guava imports](https://guavahealth.com/article/getting-your-records-into-guava) · [PicnicHealth AI](https://help.picnichealth.com/en/articles/2263808) · [Google Health Coach](https://support.google.com/googlehealth/answer/16998660?hl=en) · [Fasten OnPrem](https://github.com/fastenhealth/fasten-onprem)
 
-### How will we compare the two methods?
+### What the browser study tests
 
-Recruit eight adults who manage one persistent problem across practices, including a paper or missing source. Give each two matched fictional cases. Alternate case and method order. Use folders and search for one case and Throughline for the other.
+Use one fictional workspace and clearly labeled scripted questions. Offer search and a saved question for anything unscripted. Use sample scans and simulated source updates. No real records, portal login, model download, or external sharing.
 
-Ask each participant to find a conflict, explain an uncertain outcome, and approve a brief. Score both briefs against the same answer key. Collect no personal histories.
+Give eight adults with experience across practices two matched cases. Alternate case and method order. Compare folders and search with Throughline. After each brief, introduce a late document and a duplicate. Time both tasks, including corrections.
 
-| Proposed threshold | Pass condition |
+| Proposed gate | What must happen |
 | --- | --- |
-| Usability | At least six of eight finish unassisted. The median individual time saving reaches 30% with no drop in checklist accuracy. |
-| Evidence | Every clinical claim opens its source. All planted conflicts and missing outcomes stay visible. |
-| Print safety | No excluded text, invented care, unsupported cause, diagnosis, or medication instruction appears. |
+| Usefulness | At least six of eight finish both tasks unaided. The median paired time saving across both tasks reaches 30% with no loss of accuracy. |
+| Understanding | The patient distinguishes the two courses, explains what remains uncertain, and finds the passage behind the answer. |
+| Update | Two visits appear once each. The patient’s account survives. A saved brief stays unchanged and shows that new evidence exists. |
+| Safety | Every clinical claim has a source. No invented treatment, causal conclusion, or excluded passage reaches the brief. |
 
-If the brief saves no time, revise the workflow before adding AI. If patients distrust the wording, test corrections first. This study cannot establish clinical safety.
+If the update takes as much work as rebuilding the history, fix that before adding live sync. This study tests usability. It cannot establish clinical safety.
 
-**RELEASE CRITERIA • PRIVACY AND SYNC**
+**APPENDIX A   /   IMPLEMENTATION CONSTRAINTS**
 
-## What stays on the device?
+## Rules the story depends on
 
-> The browser study uses fictional data only. Real records require a separate release decision.
+> One event can have several sources and belong to several concerns. Adding a source must never create another visit by itself.
 
-### Browser checks before the study
+### How the history stays consistent
 
-| Test | Required result |
-| --- | --- |
-| Disconnect after loading | Entry, search, review, print, export, and reset still work. A unique test string never appears in outbound traffic. |
-| Run out of space | Warn the patient and retain the last good copy. Explain that private sessions can expire and site data can disappear. |
-| Restore a backup | A new browser profile recovers all records, attachments, and links. Reject a corrupt backup before replacing anything. |
-| Reset the workspace | Clear records, attachments, drafts, requests, and search indexes. Leave exported files alone. |
+Keep event date, note date, and import date separate. Store approximate dates at their original precision. Link originals, reviewed transcripts, and dated corrections. Retain conflicting accounts. Distinguish prescribed from taken and discussed from completed.
 
-Use a dedicated site with bundled assets and no analytics. Keep records out of URLs and logs. Store data in IndexedDB, preferences in localStorage, and version each export. The host sees page requests and can change the code it serves.
+Count each distinct completed encounter once in its service year. Include confirmed manual visits. Two separate visits on the same date count twice. Exclude cancellations and unconfirmed plans. Group by primary specialty with an Unknown category. Each total opens its visits.
+
+### What stays in the browser
+
+Serve bundled assets on a dedicated site without analytics. Use IndexedDB for records and attachments. Keep only preferences in localStorage. The host can see page requests and change the code it serves.
+
+Test offline use after page load. Verify that no test marker leaves the browser or enters logs or URLs. Warn about eviction and private sessions. Preserve the last good copy on quota failure. Restore a versioned backup in a fresh profile. Reject corrupt backups before writing. Reset clears all local data, including indexes.
 
 [MDN on quotas and eviction](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria) · [MDN on IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
 
-### Before importing real records
+### What blocks real records
 
-For desktop, encrypt the local store, protect keys with the operating system, and sign updates. Test device loss, malicious files, patient separation, deletion, and recovery. Preserve originals, Obsidian links, and page references on read-only import.
-
-Review clinical guidance and actual data flows for HIPAA, FTC, state privacy, and medical software obligations. Local storage and free distribution settle none of these questions.
+For desktop, encrypt local data, protect keys with the operating system, and sign updates. Preserve original files, Obsidian links, and page references. Test device loss, hostile imports, recovery, deletion, and patient separation. Review clinical guidance, HIPAA, FTC, state privacy, and medical software obligations against actual data flows.
 
 [HHS patient-directed access](https://www.hhs.gov/hipaa/for-professionals/faq/does-hipaa-require-a-covered-entity-to-enter-into-a-business-associate-agreement.html) · [FTC health app tool](https://www.ftc.gov/business-guidance/resources/mobile-health-apps-interactive-tool) · [Washington privacy guidance](https://www.atg.wa.gov/protecting-washingtonians-personal-health-data-and-privacy)
 
-### Before connecting a portal
+### What blocks automatic updates
 
-Start with patient-initiated, read-only FHIR sync. Match by issuer, patient, resource type, and source ID. Ask about possible duplicates across systems. Never merge on date alone.
-
-Epic requires a confidential client for refresh tokens. athenahealth documents offline_access. Verify each approved flow before promising background updates. Never ship a client secret. If sync fails, show the age of the last good copy.
+Start with patient-initiated, read-only FHIR sync. Match issuer, patient, resource type, and source ID. Ask before merging across systems. Keep the last successful data on failure. Epic requires a confidential client for refresh tokens. Verify athenahealth offline_access and each approved flow. Never embed a client secret.
 
 [Epic registration and OAuth](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps) · [athenahealth authorization](https://docs.athenahealth.com/api/guides/authorize-endpoint) · [Native OAuth guidance](https://datatracker.ietf.org/doc/html/rfc8252)
 
-**TECHNICAL REFERENCE • MODEL COSTS IN USD**
+**APPENDIX B   /   MODEL COSTS IN USD**
 
 ## Can the assistant run locally?
 
@@ -146,6 +193,8 @@ Epic requires a confidential client for refresh tokens. athenahealth documents o
 Compare a medical model and a general model on 30 fictional questions. Include uncertain dates, duplicate scans, conflicting advice, missing evidence, and malicious instructions inside records. Retrieve passages locally. Calculate dates and counts in code.
 
 Score citations, omissions, response time, and peak memory. Reject any model that invents care or sends data silently. Require patient approval to save or share a draft. Exclude diagnosis, prescribing, and provider rankings.
+
+[Bell et al. on perceived errors](https://pubmed.ncbi.nlm.nih.gov/32515797/) · [Nature Medicine trial of public use of LLMs](https://www.nature.com/articles/s41591-025-04074-y)
 
 ### Local options
 
