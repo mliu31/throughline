@@ -250,6 +250,13 @@ After the import milestone, a separate study of the map and assistant uses synth
 
 The proposed threshold is that six of eight people complete the patient tasks unaided, with a median paired time saving of at least 30% and no drop in accuracy. Any invented care, unsupported causal claim presented as fact, or disclosure of excluded material fails the study. Eight participants can reveal usability problems. They cannot establish clinical safety.
 
+## References
+
+- [A little levity · r/epicsystems](https://www.reddit.com/r/epicsystems/comments/1ycn3zd/a_little_levity/)
+- [@maxmarchione on X](https://x.com/maxmarchione/status/2129342436262707659?s=46)
+- [@meganliu on Substack Notes](https://substack.com/@meganliu/note/c-227954747?r=8vwsj&utm_source=notes-share-action&utm_medium=web)
+- [@kpertsev on X](https://x.com/kpertsev/status/2129014926316273881?s=46)
+
 ## Research and implementation notes
 
 <details>
