@@ -1,0 +1,432 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import net from "node:net";
+import { once } from "node:events";
+import { edge, generateBrief, ids, includeBodyAreas, loadWorkspace, related, seed } from "./model.mjs";
+import { filteredMap, focusBranch, inCareWindow, problemBranches, renderMap } from "./public/map.js";
+import { resolvedAt, snapshot } from "./public/history.js";
+import * as smart from "./smart.mjs";
+
+test("both graph perspectives point to the same original evidence", () => {
+  const db = seed(),
+    p = filteredMap(db, { problemIds: ["dizzy"], view: "problems" }),
+    body = filteredMap(db, { problemIds: ["dizzy"], view: "systems", system: "heart" });
+  assert.deepEqual(new Set(p.nodes.map(n => n.id)), new Set(["dizzy", ids.cardio, ids.review,
+    ids.bp, ids.rx, ids.dose, "htn", "epic/DocumentReference/assessment", "athena/DocumentReference/assessment"]));
+  assert.deepEqual(p.edges.filter(e => e.from === "dizzy").map(e => e.to), [ids.cardio, ids.review]);
+  const expand = selected => filteredMap(db, { problemIds: ["dizzy"], view: "problems", selected });
+  const result = expand(ids.cardio).nodes.find((n) => n.id === ids.bp);
+  const med = expand(ids.review);
+  assert.ok(med.edges.some(e => e.from === ids.review && e.to === ids.rx && e.label === "effect considered"));
+  assert.ok(med.edges.some(e => e.from === ids.dose && e.to === ids.rx));
+  assert.ok(related(db, ids.review).some(n => n.id === ids.dose));
+  assert.deepEqual(med.nodes, p.nodes);
+  assert.equal(expand(ids.cardio).edges.filter(e => [e.from, e.to].includes("dizzy")).length, 2);
+  assert.ok(result);
+  assert.equal(result, body.nodes.find((n) => n.id === ids.bp));
+  assert.equal(new Set(db.nodes.map((n) => n.id)).size, db.nodes.length);
+  const investigation = db.edges.find((e) => e.label === "investigated");
+  assert.ok(body.edges.includes(investigation));
+  assert.ok(!p.edges.includes(investigation));
+  const ev = db.nodes.find((n) => n.id === investigation.evidence);
+  assert.equal(ev.raw.resourceType, "DocumentReference");
+  assert.match(Buffer.from(ev.attachments[0].data, "base64").toString(), /Cause remains open/);
+  const s = { focus: "dizzy", selected: "dizzy", view: "problems", zoom: 1, panX: 0, panY: 0, labels: true };
+  renderMap(p, s);
+  const [x, y] = s.positions.dizzy;
+  Object.assign(s, { view: "systems", focus: "heart", anchor: { id: "dizzy", x, y } });
+  renderMap(body, s);
+  assert.deepEqual(s.positions.dizzy, [x, y]);
+  assert.equal(generateBrief(db, "dizzy").length, 4);
+  assert.equal(related(db, "dizzy").filter((n) => n.id === ids.bp).length, 1);
+  const old = structuredClone(db);
+  old.edges.push(edge("dizzy", ids.rx, "effect considered", "athena/DocumentReference/assessment"));
+  const personal = structuredClone(old);
+  personal.demo = false;
+  assert.deepEqual(loadWorkspace(personal).edges, old.edges);
+  assert.deepEqual(loadWorkspace(loadWorkspace(old)).edges, db.edges);
+});
+
+test("problem selection combines evidence once without inheriting other problems through shared records", () => {
+  const db = seed();
+  const graph = (problemIds, system = "") => filteredMap(db, { problemIds, view: "systems", system });
+  const dizzy = graph(["dizzy"]),
+    pressure = graph(["pressure-question"]),
+    both = graph(["dizzy", "pressure-question"]);
+  assert.deepEqual(
+    new Set(both.nodes.map((n) => n.id)),
+    new Set([...dizzy.nodes, ...pressure.nodes].map((n) => n.id)),
+  );
+  assert.equal(both.nodes.filter((n) => n.id === ids.bp).length, 1);
+  assert.equal(both.nodes.some((n) => n.id === "knee-pain"), false);
+  assert.equal(pressure.nodes.some((n) => n.id === ids.dose), false);
+  assert.ok(
+    both.edges.every((e) => both.nodes.some((n) => n.id === e.from) && both.nodes.some((n) => n.id === e.to)),
+  );
+  assert.deepEqual(graph([]).nodes, []);
+  assert.deepEqual(graph(["knee-pain"], "heart").nodes, []);
+  db.nodes.push({ id: "unsorted", kind: "problem", title: "Still figuring this out", source: "journal" });
+  assert.deepEqual(graph(["unsorted"]).nodes.map((n) => n.id), ["unsorted"]);
+  const old = { nodes: [{ id: "heart", kind: "system", title: "Cardiovascular" }], edges: [] };
+  includeBodyAreas(old);
+  includeBodyAreas(old);
+  assert.equal(old.nodes.length, 18);
+  assert.equal(old.nodes.find((n) => n.id === "heart").text, "Cardiology");
+  assert.equal(old.edges.length, 0);
+  assert.ok(seed(true).nodes.every((n) => n.kind === "system"));
+});
+
+test("map years use dated evidence and resolution dates", () => {
+  const db = seed(), root = "sample-ankle";
+  const branch = (year, resolved) => filteredMap(snapshot(db, year, resolved), { problemIds: [root], view: "problems" });
+  assert.deepEqual(branch(2023, false).nodes.map(n => n.id), [root]);
+  assert.equal(branch(2024, false).nodes.length, 2);
+  assert.equal(branch(2025, false).nodes.length, 0);
+  assert.equal(branch(null, true).nodes.length, 3);
+  db.edges.find(e => e.to === "sample-ankle-visit").enteredAt = "2026-02-01";
+  assert.equal(branch(2024, true).nodes.length, 1);
+  assert.equal(resolvedAt({ resolved: true }, 2024), false);
+  assert.ok(!snapshot(db, 2023, true).nodes.some(n => n.id === "dizzy"));
+  const records = filteredMap(db, { view: "problems", allNodes: true });
+  assert.deepEqual(new Set(records.nodes), new Set(db.nodes.filter(n => n.kind !== "system")));
+  const all = filteredMap(db, { view: "systems", allNodes: true });
+  assert.equal(all.nodes.length, db.nodes.length);
+  assert.equal(all.edges.length, db.edges.length);
+});
+
+test("focus follows the selected records even when the owning problem is hidden", () => {
+  const db = seed(), visible = snapshot(db, null, false);
+  const graph = filteredMap(visible, { view: "problems", allNodes: true });
+  const roots = db.nodes.filter(n => ["problem", "condition"].includes(n.kind)).map(n => n.id);
+  const branches = problemBranches(visible, graph, roots);
+  const hidden = () => problemBranches(db, db, ["sample-ankle"]);
+  const ankle = focusBranch(graph, branches, ["sample-ankle-visit"], "dizzy", hidden);
+  assert.equal(ankle.label, "sample-ankle-visit");
+  assert.ok(ankle.ids.has("sample-ankle-recovery"));
+  assert.ok(!ankle.ids.has(ids.review));
+  assert.equal(focusBranch(graph, branches, [ids.bp], "pressure-question", hidden).owner, "pressure-question");
+  assert.equal(focusBranch(graph, branches, [ids.bp, ids.cardio], "pressure-question", hidden).owner, "dizzy");
+  const loose = { nodes: ["a","b","c"].map(id => ({id})), edges: [{from:"a", to:"b"}] };
+  assert.deepEqual(focusBranch(loose, new Map(), ["a"], null, () => new Map()).ids, new Set(["a","b"]));
+  assert.deepEqual(focusBranch(loose, new Map(), ["c"], null, () => new Map()).ids, new Set(["c"]));
+});
+
+test("overview focus includes shared evidence and the care window preserves its path", () => {
+  const db = seed();
+  const graph = filteredMap(db, { view: "problems", allNodes: true });
+  const roots = db.nodes.filter(n => n.kind === "problem").map(n => n.id);
+  const branches = problemBranches(db, graph, roots);
+  assert.ok(branches.get("dizzy").has(ids.dose));
+  assert.ok(branches.get("dizzy").has(ids.bp));
+  assert.ok(branches.get("pressure-question").has(ids.bp));
+  assert.ok(!branches.get("pressure-question").has(ids.dose));
+  assert.ok(!branches.get("dizzy").has("knee-pain"));
+  const recent = inCareWindow(graph, roots, 2, "2026-11-28");
+  assert.ok(recent.nodes.some(n => n.id === "sample-ankle")); // Context for the 2025 note.
+  assert.ok(!recent.nodes.some(n => n.id === "sample-ankle-visit")); // Visit was in January 2024.
+  assert.ok(recent.evidence.has("sample-ankle-recovery"));
+  const older = filteredMap(snapshot(db, 2024, true), { view: "problems", allNodes: true });
+  assert.ok(!inCareWindow(older, roots, 2, "2024-12-31").nodes.some(n => n.id === ids.dose));
+});
+
+for (const provider of ["epic", "athena"]) {
+  test(provider + " mocked SMART grant, patient boundary, attachments, idempotent reimport", async (t) => {
+    const envKey = provider.toUpperCase() + "_CLIENT_ID", old = process.env[envKey];
+    process.env[envKey] = "unit-test";
+    const orig = globalThis.fetch;
+    t.after(() => {
+      globalThis.fetch = orig;
+      if (old === undefined) {
+        delete process.env[envKey];
+      } else process.env[envKey] = old;
+    });
+    const issuer = smart.configuration(provider).issuer,
+      identity = "https://auth.example",
+      pid = provider === "athena" ? "a-1366.E-42" : "123";
+    const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    let launch, foreign = false, hits = 0;
+    const reads = [];
+    globalThis.fetch = async (input, options = {}) => {
+      const u = new URL(input), json = (v) => Response.json(v);
+      if (u.pathname.endsWith("smart-configuration")) {
+        return json({
+          authorization_endpoint: identity + "/authorize",
+          token_endpoint: identity + "/token",
+          issuer: identity,
+          jwks_uri: identity + "/keys",
+        });
+      }
+      if (u.pathname === "/keys") {
+        return json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid: "unit", use: "sig" }] });
+      }
+      if (u.pathname === "/token") {
+        assert.equal(
+          createHash("sha256").update(options.body.get("code_verifier")).digest("base64url"),
+          launch.searchParams.get("code_challenge"),
+        );
+        const enc = (x) => Buffer.from(JSON.stringify(x)).toString("base64url"),
+          jwt = enc({ alg: "RS256", kid: "unit" }) + "." +
+            enc({
+              iss: identity,
+              aud: "unit-test",
+              nonce: launch.searchParams.get("nonce"),
+              exp: Date.now() / 1000 + 100,
+            });
+        return json({
+          patient: foreign ? "a-999.E-12" : pid,
+          access_token: "fixture-bearer",
+          id_token: jwt + "." + sign("RSA-SHA256", Buffer.from(jwt), privateKey).toString("base64url"),
+        });
+      }
+      assert.equal(options.method || "GET", "GET");
+      assert.equal(options.headers.Authorization, "Bearer fixture-bearer");
+      reads.push(u.href);
+      if (u.pathname.endsWith("/Patient/" + pid)) {
+        return json({ resourceType: "Patient", id: pid, name: [{ text: "Sample patient" }] });
+      }
+      if (u.pathname.endsWith("/Binary/doc")) {
+        return new Response("Clinical assessment excerpt.", { headers: { "content-type": "text/plain" } });
+      }
+      assert.equal(u.searchParams.get("patient"), pid);
+      const t = u.pathname.split("/").pop(), subject = { reference: "Patient/" + pid };
+      if (t === "Condition") {
+        return new Response(null, { status: 403 });
+      }
+      const doc = {
+        id: "note",
+        resourceType: t,
+        subject,
+        content: [{ attachment: { url: "Binary/doc", contentType: "text/plain" } }],
+        context: { encounter: [{ reference: "Encounter/visit" }] },
+      };
+      if (t === "Observation" && !u.searchParams.has("page")) {
+        return json({
+          resourceType: "Bundle",
+          entry: [],
+          link: [{ relation: "next", url: u.href + "&page=2" }],
+        });
+      }
+      if (t === "Observation") hits++;
+      const r = t === "DocumentReference"
+        ? doc
+        : { id: t === "Encounter" ? "visit" : "item", resourceType: t, subject };
+      return json({
+        resourceType: "Bundle",
+        entry: [{ resource: r }, {
+          resource: { ...r, id: "wrong", subject: { reference: "Patient/other" } },
+        }],
+      });
+    };
+    const session = "one-local-session", db = seed(true);
+    const start = async () => {
+      launch = new URL(await smart.begin(provider, session, "http://localhost:5173/oauth/callback"));
+      return new URLSearchParams({ code: "fake-code", state: launch.searchParams.get("state") });
+    };
+    for (let i = 0; i < 2; i++) {
+      const q = await start();
+      assert.equal(launch.searchParams.get("code_challenge_method"), "S256");
+      assert.doesNotMatch(launch.searchParams.get("scope"), /write/);
+      await assert.rejects(smart.receive(q, "other-session"), /expired/);
+      const key = await smart.receive(q, session), preview = smart.preview(key, session);
+      assert.equal(preview.name, "Sample patient");
+      await assert.rejects(smart.receive(q, session), /expired/);
+      smart.confirm(key, session, db);
+    }
+    assert.equal(hits, provider === "epic" ? 4 : 2);
+    assert.match(
+      Object.entries(db.sources[provider].coverage).find(([k]) => k.startsWith("Condition"))[1],
+      /incomplete/,
+    );
+    assert.equal(db.nodes.filter((n) => n.kind === "document").length, 1);
+    assert.equal(db.nodes.find((n) => n.kind === "document").text, "Clinical assessment excerpt.");
+    assert.ok(db.edges.some((e) => e.label === "recorded at"));
+    assert.ok(!db.nodes.some((n) => n.id.endsWith("/wrong")));
+    if (provider === "athena" && !smart.configuration(provider).sandbox) {
+      foreign = true;
+      const n = reads.length;
+      await assert.rejects(smart.receive(await start(), session), /Campbell Clinic/);
+      assert.equal(reads.length, n);
+    }
+  });
+}
+
+test("stdio MCP performs discovery, history and original document reads", () => {
+  const requests = [
+    ["initialize", {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "test", version: "1" },
+    }],
+    ["tools/list", {}],
+    ["tools/call", { name: "get_history", arguments: { id: "dizzy" } }],
+    ["tools/call", { name: "read_attachment", arguments: { id: "epic/DocumentReference/assessment" } }],
+  ];
+  const r = spawnSync(process.execPath, ["mcp.mjs"], {
+    input: requests.map(([method, params], id) =>
+      JSON.stringify({ jsonrpc: "2.0", id, method, params })
+    ).join("\n") + "\n",
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      ASTER_PROFILE: "demo",
+      ASTER_DATA: path.join(tmpdir(), "aster-test-missing-" + Date.now()),
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const results = r.stdout.trim().split("\n").map((s) => JSON.parse(s).result);
+  assert.equal(results[1].tools.length, 5);
+  assert.match(results[2].content[0].text, /I took 5 mg/);
+  assert.match(results[2].content[0].text, /10 mg prescribed/);
+  assert.ok(results[3].content[0].resource.blob);
+});
+
+async function freePort() {
+  const server = net.createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const p = server.address().port;
+  await new Promise((r) => server.close(r));
+  return p;
+}
+test("owner workflows, shared snapshot, expiration, revocation, and reader isolation", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "aster-test-")),
+    port = await freePort(),
+    reader = await freePort();
+  const owner = "http://127.0.0.1:" + port;
+  const initial = seed();
+  initial.shares.push({
+    id: "expired",
+    hash: createHash("sha256").update("expired-fixture").digest("hex"),
+    expires: "2000-01-01T00:00:00Z",
+  });
+  await writeFile(path.join(dir, "demo.json"), JSON.stringify(initial));
+  const child = spawn(process.execPath, ["server.mjs"], {
+    env: {
+      ...process.env,
+      ASTER_DATA: dir,
+      ASTER_PROFILE: "demo",
+      PORT: String(port),
+      SHARE_PORT: String(reader),
+      SHARE_BASE_URL: "",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  t.after(async () => {
+    const done = once(child, "exit");
+    child.kill();
+    await done;
+    await rm(dir, { recursive: true, force: true });
+  });
+  await once(child.stdout, "data");
+  let cookie = (await fetch(owner)).headers.get("set-cookie").split(";")[0];
+  assert.equal((await fetch("http://127.0.0.1:" + reader + "/s/expired-fixture")).status, 410);
+  const send = async (p, b) => {
+    const r = await fetch(owner + "/api/" + p, {
+      method: b ? "POST" : "GET",
+      headers: { cookie, origin: owner, "Content-Type": "application/json" },
+      body: b ? JSON.stringify(b) : undefined,
+    });
+    assert.equal(r.status, 200, p);
+    return r.json();
+  };
+  const workspace=await send("state")
+  assert.equal(recap(workspace,2026)[0][2],"2")
+  await send("integration",{name:"Jane"})
+  await send("integration",{name:" jane "})
+  assert.equal((await send("state")).integrationRequests.length,1)
+  await send("entries",{kind:"visit",date:"2026-05-14",specialty:"Physical therapy",attended:"yes",title:"Gym PT",text:"Follow-up"})
+  assert.equal(recap(await send("state"),2026)[0][2],"3")
+  const entry = await send("entries", {
+    kind: "problem",
+    title: "Unexplained ringing",
+    date: "2026-11-01",
+    text: "Ringing in one ear.",
+  });
+  const journal = await send("entries", {
+    kind: "note",
+    title: "Before the visit",
+    text: "Still present",
+    date: "2026-11-02",
+    problem: entry.id,
+    feedback: "PRIVATE-FEEDBACK",
+    outcome: "Unchanged",
+  });
+  await send("resolution", { id: entry.id, date: "2026-11-03" });
+  assert.equal((await send("state")).nodes.find(n => n.id === entry.id).resolvedOn, "2026-11-03");
+  await send("resolution", { id: entry.id, date: "" });
+  assert.equal((await send("state")).nodes.find(n => n.id === entry.id).resolvedOn, undefined);
+  await send("link", {
+    from: journal.id,
+    to: ids.cardio,
+    label: "discussed at",
+    reason: "My later encounter.",
+  });
+  const draft = await send("drafts", { consent: true });
+  await send("draft-action", {
+    id: draft.id,
+    action: "approve",
+    text: "Edited synthetic note",
+    problem: entry.id,
+  });
+  await send("scan", {
+    data: Buffer.from("%PDF-1.4\nsynthetic\n%%EOF").toString("base64"),
+    practice: "Paper practice",
+    title: "Scan",
+    date: "2026-11-01",
+    problem: entry.id,
+    text: "Paper excerpt",
+  });
+  const state = await send("state");
+  assert.equal(state.drafts.length, 0);
+  assert.equal(state.nodes.filter((n) => n.kind === "scan").length, 1);
+  const ss = await send("brief?id=dizzy");
+  await send("brief", { problem: "dizzy", sections: ss });
+  const snap = await send("share", {
+    problem: "dizzy",
+    sections: ss,
+    included: [0, 1, 2, 3],
+    records: [...new Set(ss.flatMap((x) => x.refs))],
+    days: 1,
+  });
+  const issued = (await send("state")).shares.find((s) => s.title === "Dizziness on standing");
+  assert.equal(Date.parse(snap.expires) - Date.parse(issued.created), 86400000);
+  const html = await (await fetch(snap.url)).text();
+  assert.match(html, /10 mg/);
+  assert.match(html, /5 mg/);
+  assert.match(html, /cause remains open/i);
+  assert.doesNotMatch(html, /PRIVATE-FEEDBACK/);
+  assert.equal((await fetch(new URL("/api/state", snap.url))).status, 404);
+  const one = await send("brief?id=" + entry.id);
+  const subset = await send("share", {
+    problem: entry.id,
+    sections: one,
+    included: [0],
+    records: [entry.id],
+    days: 7,
+  });
+  const subsetHtml = await (await fetch(subset.url)).text();
+  assert.doesNotMatch(subsetHtml, /PRIVATE-FEEDBACK|Paper excerpt|What we tried/);
+  await send("revoke", {
+    id: (await send("state")).shares.find((s) => s.title === "Dizziness on standing").id,
+  });
+  assert.equal((await fetch(snap.url)).status, 410);
+  await send("workspace", { personal: true });
+  assert.equal((await send("state")).nodes.filter((n) => n.source).length, 0);
+});
+import { recap } from "./public/wrapped.js";
+import { sampleStories,split } from "./public/art.js";
+test("Wrapped keeps the fictional deck out of personal data and reads resolved chapters",()=>{
+ assert.equal(sampleStories.length,14)
+ assert.equal(split.reduce((a,b)=>a+b[1],0),149)
+ assert.equal(recap(seed(true),2026).length,1)
+ assert.match(recap(seed(),2025)[0][4],/ankle feels back to normal/)
+ const visit={kind:"visit",id:"a",date:"2026-02-04",completed:true,specialty:"PT"}
+ const cards=recap({nodes:[visit,visit,{...visit,id:"b"},{...visit,id:"c",completed:false}],edges:[]},2026)
+ assert.equal(cards[0][2],"2")
+ assert.deepEqual(cards.find(c=>c[0]===2)[9].groups,[["PT",2]])
+})

@@ -1,0 +1,8 @@
+.aster/
+.verify*/
+.env
+node_modules/
+
+.env.*
+*.pem
+*.key

@@ -6,7 +6,11 @@ Your MRI report is in MyChart. A specialist’s plan is in another portal. The o
 
 Throughline starts by putting those records within reach. Over time, you can connect them to what you experienced, what you’re curious about, and what you decided. You can use it without an appointment on the calendar.
 
-*Product spec · v0.5 · December 5, 2026. Proposed behavior with fictional examples. [Integration status](#what-has-been-tested) describes the earlier prototype. This repository contains the spec only.*
+## Run the local prototype
+
+With Node.js 22 or later, run `npm ci` followed by `npm start`. Open [the health map](http://localhost:5173) or [Throughline Wrapped](http://localhost:5173/?wrapped). The app starts with fictional records and stores workspace data on the local machine. Run `npm test` to check the prototype.
+
+See [setup and connection instructions](./RUNNING.md) for the personal workspace, scan imports, SMART configuration, and sharing. The v0.5 spec below describes the planned records homepage. The current prototype opens on the map.
 
 ## First milestone · Open one homepage and find all three records
 
@@ -49,7 +53,7 @@ The first browser build uses synthetic PDFs and vendor test accounts. Until auth
 
 ## What to reuse
 
-Use existing libraries for sign-in, file rendering, and storage. Keep the patient’s corrections, links between sources, and decisions in Throughline’s own portable format. These are proposed dependencies. No packages have been installed.
+The prototype uses D3 for the map. The libraries below are candidates for the records homepage and later work.
 
 | Project | Decision | First check |
 | --- | --- | --- |
@@ -64,7 +68,7 @@ Before shipping, pin reviewed versions, check dependencies and notices, and veri
 
 ## What has been tested
 
-The earlier local prototype used fictional records for the dizziness case. Its December 3 handoff reports the checks below. **No authenticated vendor sandbox chart import has been verified.** No new integration tests ran for this spec.
+The prototype uses fictional records for the dizziness case. Its test suite covers local workflows and simulated SMART connections. The December 3 handoff documents the vendor checks below. **No authenticated vendor sandbox chart import has been verified.**
 
 | Source | Evidence so far | Still unverified |
 | --- | --- | --- |
