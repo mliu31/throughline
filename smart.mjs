@@ -227,7 +227,7 @@ export async function receive(query, session) {
   const categories = s.key === "epic"
     ? {
       Observation: ["vital-signs", "laboratory"],
-      Condition: ["problem-list-item", "encounter-diagnosis", "medical-history"],
+      Condition: ["problem-list-item", "encounter-diagnosis", "medical-history", "reason-for-visit"],
       DocumentReference: ["clinical-note"],
       DiagnosticReport: ["LAB", "RAD"],
     }

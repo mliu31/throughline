@@ -41,6 +41,8 @@ The Epic directory lists UW Health under organization 827. The federal Lantern o
 
 In Epic's API picker, select **MedicationRequest.Search (Signed Medication Order) (R4)** for chart orders. The sandbox registration used **Order Template Medication**, which searches by `_id`. Throughline searches by patient. [Epic's order template API](https://fhir.epic.com/Specifications?api=10096)
 
+For visit reasons, select **Condition.Search (Reason for Visit) (R4)**. For the written files attached to imaging reports, select **Binary.Read (Radiology Results) (R4)**. These are narratives and impressions. The scan images need a separate connection. [Epic visit reasons](https://fhir.epic.com/Specifications?api=10208) · [Epic radiology files](https://fhir.epic.com/Specifications?api=10230)
+
 For imaging orders and referrals, register the available R4 ServiceRequest read and search APIs. Set `EPIC_SCOPES` or `ATHENA_SCOPES` to the registered patient read scopes, including `patient/ServiceRequest.read`. The adapter searches patient orders and reads missing request IDs cited by returned records. **Import details** shows coverage and failures. The order and referral path has been exercised with fictional FHIR responses from both vendors. [Epic order search](https://fhir.epic.com/Specifications?api=1054) · [Epic referral read](https://fhir.epic.com/Specifications?api=10164) · [athenahealth ServiceRequest](https://docs.athenahealth.com/api/fhir-r4/service-request)
 
 ## Authorize a source

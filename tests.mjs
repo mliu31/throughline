@@ -313,6 +313,11 @@ for (const provider of ["epic", "athena"]) {
       }
       assert.equal(u.searchParams.get("patient"), pid);
       const t = u.pathname.split("/").pop(), subject = { reference: "Patient/" + pid };
+      if (u.searchParams.get("category") === "reason-for-visit") {
+        return json({ resourceType: "Bundle", entry: [{ resource: { resourceType: "Condition", id: "reason", subject,
+          category: [{ coding: [{ code: "reason-for-visit" }] }], code: { text: "Rash" },
+          encounter: { reference: "Encounter/visit" } } }] });
+      }
       if (t === "Condition") {
         return new Response(null, { status: 403 });
       }
@@ -396,6 +401,8 @@ for (const provider of ["epic", "athena"]) {
     assert.ok(db.edges.some(e => e.from.endsWith("/ServiceRequest/referral") && e.to.endsWith("/Encounter/order-visit")));
     assert.ok(db.nodes.some(n => n.kind === "request" && n.id.endsWith("/ServiceRequest/item")));
     if (provider === "epic") {
+      assert.equal(db.sources.epic.coverage["Condition · reason-for-visit"], "1 retrieved");
+      assert.ok(sourceVisits(db, provider).visits.find(({ visit }) => visit.id.endsWith("/visit")).records.some((n) => n.title === "Rash"));
       assert.equal(reads.filter(url => url.endsWith("/Encounter/referenced")).length, 2);
       assert.match(db.sources.epic.coverage["Referenced visits"], /^2 of 3 retrieved · incomplete/);
       const recovered = sourceVisits(db, provider).visits.find(({ visit }) => visit.id.endsWith("/referenced"));
