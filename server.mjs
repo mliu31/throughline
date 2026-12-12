@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { edge, generateBrief, loadWorkspace, related, reportType, sectionTitles, seed, vendors } from "./model.mjs";
 import * as smart from "./smart.mjs";
+import { canPlaceRecord } from "./public/history.js";
 const root = path.dirname(fileURLToPath(import.meta.url)),
   dir = path.resolve(
     process.env.ASTER_DATA ||
@@ -47,6 +48,18 @@ function getNode(db, id, kind) {
   const n = db.nodes.find((n) => n.id === id && (!kind || n.kind === kind));
   if (!n) throw Error("Record not found.");
   return n;
+}
+function visitPlacement(db, visitId) {
+  const visit = db.nodes.find(n => n.id === visitId && n.kind === "visit" && n.source);
+  if (visit) return { visitId, source: visit.source, display: visit.title };
+  for (const record of db.nodes) {
+    const issuer = db.sources[record.source]?.issuer;
+    const prefix = record.id.split("/")[0] + "/";
+    if (!record.raw || !issuer || !visitId.startsWith(prefix + "Encounter/")) continue;
+    const reference = smart.encounterReferences(record.raw, issuer).find(ref => prefix + ref.reference === visitId);
+    if (reference) return { visitId, source: record.source, display: reference.display };
+  }
+  throw Error("Choose a visit from this workspace.");
 }
 function projection(n) {
   return {
@@ -317,6 +330,14 @@ async function handler(req, res, reader) {
         next.integrationRequests.push({name,date:today()});
     }
     else if (p === "/api/entries") result = makeEntry(next, b);
+    else if (p === "/api/visit-placement") {
+      const record = getNode(next, b.recordId);
+      if (!canPlaceRecord(record)) throw Error("Choose a record to place under a visit.");
+      if (typeof b.visitId !== "string") throw Error("Choose a visit.");
+      next.visitPlacements ||= {};
+      if (b.visitId) next.visitPlacements[record.id] = visitPlacement(next, b.visitId);
+      else delete next.visitPlacements[record.id];
+    }
     else if (p === "/api/resolution") {
       const problem = getNode(next, b.id, "problem");
       if (b.date) {

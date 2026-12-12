@@ -1,7 +1,7 @@
 import { openWrapped } from "./wrapped.js";
 import { esc, icon, kinds } from "./icons.js";
 import { enableDragging, filteredMap, focusBranch, inCareWindow, isExploratory, problemBranches, renderMap } from "./map.js";
-import { recordGroups, recordSourceOrder, related as linkedRecords, resolvedAt, snapshot, sourceVisits } from "./history.js";
+import { canPlaceRecord, recordGroups, recordSourceOrder, related as linkedRecords, resolvedAt, snapshot, sourceVisits } from "./history.js";
 const root = document.querySelector("#root"), dialog = document.querySelector("#dialog");
 const defaultTimelineFilters = { search: "", source: "", kind: "" };
 const recordSorts = [
@@ -12,6 +12,7 @@ const s = {
   page: null,
   recordSource: "",
   recordSort: "date",
+  editRecordLinks: false,
   view: "problems",
   focus: "dizzy",
   selected: null,
@@ -39,6 +40,7 @@ const s = {
 let db, graph, mapDb, mapIds, branches, mapFocus, stopDragging, brief, briefId, toastTimer;
 let cameraMotion = null;
 const openRecordPanels = new Set(), recordPanels = new Map();
+let draggedRecord = "", visitDropTarget = null;
 const node = (id) => db.nodes.find((n) => n.id === id),
   sourceName = (n) =>
     db.sources[n.source]?.name || ({ journal: "Patient journal", paper: "Paper practice" }[n.source]) ||
@@ -139,11 +141,19 @@ function navItem(name) {
 function row(n, inVisit) {
   const result = !n.reportType && ["test", "treatment"].includes(n.kind) && n.text !== n.title ? n.text : "";
   const subtitle = inVisit === true ? orderDetails(n) || result || n.author : [sourceName(n), n.author].filter(Boolean).join(" · ");
-  const relationship = n.viaNote ? "Referenced in visit note: " + n.viaNote : n.viaRequest ? "Linked to order: " + n.viaRequest : "";
+  const relationship = n.placedByPatient ? "Placed by you · " + sourceName(n) :
+    n.viaNote ? "Referenced in visit note: " + n.viaNote : n.viaRequest ? "Linked to order: " + n.viaRequest : "";
   const link = inVisit === true && relationship ? '<small class="order-link">' + esc(relationship) + '</small>' : "";
   return '<button class="recordrow" data-act="record" data-val="' + esc(n.id) + '">' + boxicon(n.kind) +
     "<span><strong>" + esc(n.title) + "</strong><small>" + esc(subtitle) +
     "</small>" + link + "</span><time>" + fmt(n.date, true) + "</time>" + icon("next", 14) + "</button>";
+}
+function visitRecordRow(record) {
+  const contents = row(record, true);
+  if (!s.editRecordLinks || !canPlaceRecord(record)) return contents;
+  return '<div class="editable-visit-record"><button type="button" class="record-move" draggable="true"' +
+    ' data-act="placeRecord" data-val="' + esc(record.id) + '" aria-label="Move ' + esc(record.title) +
+    ' to a visit" title="Drag to a visit, or click to choose">' + icon("grip", 17) + '</button>' + contents + '</div>';
 }
 function orderDetails(record) {
   if (record.resourceType !== "ServiceRequest") return "";
@@ -438,13 +448,15 @@ function recordSync(key, source) {
     '<div class="record-sync-status"><time datetime="' + esc(source.lastSync) + '">Imported ' + date + '</time>' +
     (partialImport(source.coverage) ? action("Partial import", "recordImport", "", "record-import-link", key) : "") + '</div></div>';
 }
+const recordHistories = () => recordSourceOrder(recordSources().map(([key, source]) => ({ key, source, ...sourceVisits(db, key) })));
 function recordsPage() {
   recordPanels.clear();
-  const sources = recordSourceOrder(recordSources().map(([key, source]) => ({ key, source, ...sourceVisits(db, key) })));
   const sorts = recordSorts.map(({ id, title }) => '<button type="button" data-act="recordSort" data-val="' + id +
     '" aria-pressed="' + (s.recordSort === id) + '">' + title + '</button>').join("");
-  return '<div class="records-hub"><div class="record-toolbar"><div class="record-sorts" role="group" aria-label="Sort visits">' +
-    sorts + '</div></div><div class="records-by-source">' + sources.map(sourceSection).join("") + '</div></div>';
+  return '<div class="records-hub' + (s.editRecordLinks ? ' editing-records' : '') + '"><div class="record-toolbar"><div class="record-sorts" role="group" aria-label="Sort visits">' +
+    sorts + '</div>' + action(s.editRecordLinks ? "Done" : "Edit links", "editRecordLinks", s.editRecordLinks ? "check" : "pen") + '</div>' +
+    (s.editRecordLinks ? '<p class="record-edit-hint">Drag a record’s handle onto a visit, or click the handle to choose.</p>' : '') +
+    '<div class="records-by-source">' + recordHistories().map(sourceSection).join("") + '</div></div>';
 }
 function sourceSection({ key, source, visits, referenced, unlinked }) {
   const entries = [
@@ -494,7 +506,7 @@ function groupedVisitRecords(records, visit) {
     const lists = groups.map(([key, label]) => {
       const items = byKind.get(key);
       if (!items.length) return "";
-      const rows = items.map(n => row(n, true)).join("");
+      const rows = items.map(visitRecordRow).join("");
       if (items.length > 12) return '<details class="record-batch"><summary>' + label +
         ' <small>' + items.length + '</small></summary>' + rows + '</details>';
       return '<div class="visitsubgroup"><h5>' + label + '</h5>' + rows + '</div>';
@@ -538,6 +550,36 @@ function visitCard({ visit, records, source, system, specialty, clinicians }) {
     '</span><span class="visit-chevron">' + icon("next", 16) + '</span></span>';
   return recordPanel(visit.id, summary, () => groupedVisitRecords(records, visit.referenceOnly ? null : visit),
     "sourcevisit" + (visit.referenceOnly ? " referenced-visit" : ""));
+}
+function placedVisitLabel(visit, source) {
+  return [visit.visitTypes?.at(-1) || visit.title, visit.date, visit.department, source].filter(Boolean).join(" · ");
+}
+function placeRecord(id) {
+  const record = node(id);
+  const current = db.visitPlacements?.[id];
+  const choices = recordHistories().map(({ source, visits, referenced }) => {
+    const targets = [...visits.map(({ visit }) => ({ id: visit.id, title: placedVisitLabel(visit) })),
+      ...referenced.map(({ id, display, records }) => ({ id, title: `${display || "Visit"} · Date unavailable · ${records.length} records` }))];
+    return targets.length ? '<optgroup label="' + esc(source.name) + '">' + options(targets, current?.visitId || "") + '</optgroup>' : "";
+  }).join("");
+  if (!choices) return modal("Place under a visit", "<p>Add or import a visit to link this record.</p>");
+  modal("Place under a visit", '<p class="meta">' + esc(record.title) + '</p>' + form("visitPlacement",
+    '<input type="hidden" name="recordId" value="' + esc(id) + '">' +
+    field("visitId", "Visit", '<select name="visitId" required><option value="">Choose a visit</option>' + choices + '</select>'),
+    "Save link") + (current ? action("Restore source placement", "resetVisitPlacement", "", "textbtn", id) : ""));
+}
+async function saveVisitPlacement(recordId, visitId) {
+  await api("visit-placement", { recordId, visitId });
+  const target = visitId || "unlinked-" + node(recordId).source;
+  openRecordPanels.add(target);
+  if (dialog.open) dialog.close();
+  await reload();
+  const summary = document.querySelector('[data-record-panel="' + CSS.escape(target) + '"] > summary');
+  if (summary) {
+    summary.focus({ preventScroll: true });
+    summary.scrollIntoView({ block: "nearest" });
+  }
+  note(visitId ? "Record placed under visit." : "Source placement restored.");
 }
 const partialImport = (coverage = {}) => Object.values(coverage).some(result => result.includes("incomplete"));
 function sourceCoverage(coverage = {}) {
@@ -632,7 +674,11 @@ function entry() {
 }
 function record(id) {
   const n = node(id);
-  const encounterLinks = n.kind === "document" && n.encounterReferences?.length
+  const placement = db.visitPlacements?.[id];
+  const patientLink = placement ? '<p class="meta">Placed by you · ' + esc(placedVisitLabel(
+    node(placement.visitId) || { title: placement.display || "Visit" }, db.sources[placement.source]?.name,
+  )) + '</p>' : "";
+  const encounterLinks = n.encounterReferences?.length
     ? '<ul class="record-provenance">' + n.encounterReferences.map(ref => {
       const visit = node(ref.id);
       const label = visit?.title || ref.display || "Visit details unavailable";
@@ -642,7 +688,7 @@ function record(id) {
   modal(
     n.title,
     '<div class="tags">' + tag(n) + '</div><p class="meta">' + esc(n.author) + " · " + fmt(n.date, true) +
-      " · " + esc(sourceName(n)) + '</p>' + encounterLinks + '<div class="inset"><p>' + esc(n.text) + "</p></div>" +
+      " · " + esc(sourceName(n)) + '</p>' + patientLink + encounterLinks + '<div class="inset"><p>' + esc(n.text) + "</p></div>" +
       (orderDetails(n) ? '<p class="meta">' + esc(orderDetails(n)) + '</p>' : "") +
       (n.outcome ? "<p>Outcome · " + esc(n.outcome) + "</p>" : "") +
       (n.feedback ? "<p>Private feedback · " + esc(n.feedback) + "</p>" : "") +
@@ -657,7 +703,8 @@ function record(id) {
             encodeURIComponent(id) + "&index=" + i + '">Open ' + esc(a.title || "clinical document") + "</a>"
           : "<p>" + esc(a.title || "Attachment") + " · " + esc(a.reason) + "</p>"
       ).join("") + '<div class="formactions">' + action("Show on map", "locate", "map", "btn", id) +
-      action("Link a record", "link", "link", "btn", id) + "</div>",
+      action("Link a record", "link", "link", "btn", id) +
+      (canPlaceRecord(n) ? action("Place under a visit", "placeRecord", "visit", "btn", id) : "") + "</div>",
   );
 }
 const sectionNames = ["Why I’m here", "What we tried", "What happened", "What I still need answered"];
@@ -740,6 +787,15 @@ async function act(a, v) {
   if (a === "page") return go(v);
   if (a === "manageRecords") return manageRecords();
   if (a === "recordImport") return importDetails(v);
+  if (a === "editRecordLinks") {
+    s.editRecordLinks = !s.editRecordLinks;
+    if (s.editRecordLinks) document.querySelectorAll(".unlinked-records").forEach(panel => openRecordPanels.add(panel.dataset.recordPanel));
+    draw();
+    document.querySelector('[data-act="editRecordLinks"]').focus({ preventScroll: true });
+    return;
+  }
+  if (a === "placeRecord") return placeRecord(v);
+  if (a === "resetVisitPlacement") return saveVisitPlacement(v, "");
   if (a === "recordSort") {
     if (s.recordSort === v) return;
     s.recordSort = v;
@@ -931,6 +987,7 @@ async function act(a, v) {
     s.page = null;
     s.recordSource = "";
     s.recordSort = "date";
+    s.editRecordLinks = false;
     openRecordPanels.clear();
     if (new URLSearchParams(location.search).has("source")) history.replaceState(null, "", "/");
     return reload();
@@ -1060,6 +1117,7 @@ document.addEventListener("submit", async (e) => {
   const data = new FormData(f), b = Object.fromEntries(data);
   const k = f.dataset.form;
   try {
+    if (k === "visitPlacement") return await saveVisitPlacement(b.recordId, b.visitId);
     if (k === "integration") { await api("integration",b); dialog.close(); await reload(); go("Records"); note("Request saved locally. Nothing was sent."); return; }
     if (k === "entry") {
       if (b.kind === "problem") {
@@ -1158,6 +1216,48 @@ function changeProblems(ids) {
     (control || picker.querySelector("summary")).focus({ preventScroll: true });
   }
 }
+function highlightDropTarget(panel) {
+  if (visitDropTarget === panel) return;
+  visitDropTarget?.classList.remove("visit-drop-target");
+  visitDropTarget = panel;
+  visitDropTarget?.classList.add("visit-drop-target");
+}
+function clearRecordDrag() {
+  draggedRecord = "";
+  document.body.classList.remove("dragging-visit-record");
+  highlightDropTarget(null);
+}
+document.addEventListener("dragstart", e => {
+  const handle = e.target.closest(".record-move");
+  if (!s.editRecordLinks || !handle || !e.dataTransfer) return;
+  draggedRecord = handle.dataset.val;
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("application/x-throughline-visit-record", "record");
+  e.dataTransfer.setDragImage(handle.parentElement, 16, 16);
+  document.body.classList.add("dragging-visit-record");
+});
+document.addEventListener("dragover", e => {
+  if (!draggedRecord || !e.dataTransfer) return;
+  const panel = e.target.closest(".sourcevisit");
+  highlightDropTarget(panel);
+  if (!panel) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+});
+document.addEventListener("dragend", clearRecordDrag);
+document.addEventListener("drop", async e => {
+  if (!draggedRecord) return;
+  const id = draggedRecord;
+  const visit = e.target.closest(".sourcevisit")?.dataset.recordPanel;
+  clearRecordDrag();
+  if (!visit) return;
+  e.preventDefault();
+  try {
+    await saveVisitPlacement(id, visit);
+  } catch (error) {
+    failure(error);
+  }
+});
 document.addEventListener("toggle", (e) => {
   const panel = e.target;
   const id = panel.dataset?.recordPanel;

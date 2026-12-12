@@ -107,6 +107,10 @@ export function recordGroups(entries, sort) {
   return [...groups].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
 }
 
+export function canPlaceRecord(record) {
+  return Boolean(record?.source && !["visit", "problem", "system"].includes(record.kind));
+}
+
 export function sourceVisits(db, source) {
   const records = db.nodes.filter(n => n.source === source).sort((a, b) =>
     (b.date || "").localeCompare(a.date || "")
@@ -117,19 +121,19 @@ export function sourceVisits(db, source) {
   const referenced = new Map();
   const linked = new Set();
   const encountersByRecord = new Map();
+  const placements = new Map(Object.entries(db.visitPlacements || {}));
   function group(record, id, display = "", relationship) {
+    if (!relationship) {
+      if (!encountersByRecord.has(record.id)) encountersByRecord.set(record.id, new Set());
+      encountersByRecord.get(record.id).add(id);
+    }
+    if (placements.has(record.id) && !relationship?.placedByPatient) return;
     const children = visits.get(id) || referenced.get(id)?.records || new Map();
     if (!visits.has(id)) {
       const encounter = referenced.get(id);
       referenced.set(id, { display: encounter?.display || display, records: children });
     }
-    if (relationship) {
-      if (!children.has(record.id)) children.set(record.id, { ...record, ...relationship });
-    } else {
-      children.set(record.id, record);
-      if (!encountersByRecord.has(record.id)) encountersByRecord.set(record.id, new Set());
-      encountersByRecord.get(record.id).add(id);
-    }
+    if (!relationship || !children.has(record.id)) children.set(record.id, relationship ? { ...record, ...relationship } : record);
     linked.add(record.id);
   }
   for (const { from, to, label } of db.edges) {
@@ -145,6 +149,11 @@ export function sourceVisits(db, source) {
     for (const { id, display } of record.encounterReferences || []) {
       group(record, id, display);
     }
+  }
+  for (const [id, placement] of placements) {
+    if (placement.source !== source) continue;
+    const record = byId.get(id) || db.nodes.find(n => n.id === id);
+    if (canPlaceRecord(record)) group(record, placement.visitId, placement.display, { placedByPatient: true });
   }
   const mentionedRequests = new Map();
   for (const note of records.filter(record => record.kind === "document")) {
@@ -174,6 +183,6 @@ export function sourceVisits(db, source) {
       records: [...children.values()].sort((a, b) => (b.date || "").localeCompare(a.date || "")),
     })),
     referenced: [...referenced].map(([id, { display, records }]) => ({ id, display, records: [...records.values()] })),
-    unlinked: records.filter(n => n.kind !== "visit" && !linked.has(n.id)),
+    unlinked: records.filter(n => n.kind !== "visit" && !linked.has(n.id) && !placements.has(n.id)),
   };
 }

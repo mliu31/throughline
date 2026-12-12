@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import net from "node:net";
@@ -475,6 +475,21 @@ test("owner workflows, shared snapshot, expiration, revocation, and reader isola
   };
   const workspace=await send("state")
   assert.equal(recap(workspace,2026)[0][2],"2")
+  const original = await send("source?id=" + encodeURIComponent(ids.bp));
+  await send("visit-placement", { recordId: ids.bp, visitId: ids.review });
+  const placed = await send("state");
+  assert.equal(sourceVisits(placed, "epic").visits[0].records.some(record => record.id === ids.bp), false);
+  assert.ok(sourceVisits(placed, "athena").visits[0].records.some(record => record.id === ids.bp && record.placedByPatient));
+  const saved = JSON.parse(await readFile(path.join(dir, "demo.json"), "utf8"));
+  assert.equal(saved.visitPlacements[ids.bp].visitId, ids.review);
+  assert.deepEqual(await send("source?id=" + encodeURIComponent(ids.bp)), original);
+  const invalidPlacement = await fetch(owner + "/api/visit-placement", {
+    method: "POST", headers: { cookie, origin: owner, "Content-Type": "application/json" },
+    body: JSON.stringify({ recordId: ids.bp, visitId: "unknown-visit" }),
+  });
+  assert.equal(invalidPlacement.status, 400);
+  await send("visit-placement", { recordId: ids.bp, visitId: "" });
+  assert.ok(sourceVisits(await send("state"), "epic").visits[0].records.some(record => record.id === ids.bp && !record.placedByPatient));
   await send("integration",{name:"Jane"})
   await send("integration",{name:" jane "})
   assert.equal((await send("state")).integrationRequests.length,1)

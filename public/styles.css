@@ -625,7 +625,15 @@ h3 {
   margin-left: auto;
 }
 .records-hub { max-width: 1060px; }
-.record-toolbar { margin-bottom: 22px; }
+.record-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+}
+.record-edit-hint { color: var(--muted); font-size: 13px; margin: -10px 0 15px; }
 .record-sorts {
   display: inline-flex;
   max-width: 100%;
@@ -819,6 +827,29 @@ details[open] > summary .visit-chevron { transform: rotate(90deg); }
 .visitrecords .recordrow .order-link {
   color: var(--green);
   margin-top: 2px;
+}
+.editable-visit-record {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.editable-visit-record:last-child { border-bottom: 0; }
+.record-move {
+  color: var(--green);
+  cursor: grab;
+  border-radius: 6px;
+}
+.record-move:hover, .record-move:focus-visible { background: var(--record-selected); }
+.record-move:active { cursor: grabbing; }
+.dragging-visit-record .sourcevisit > summary {
+  outline: 1px dashed var(--green);
+  outline-offset: -3px;
+}
+.dragging-visit-record .visit-drop-target > summary {
+  outline: 2px solid var(--green);
+  background: var(--record-selected);
 }
 .sourcecoverage {
   margin-top: 9px;

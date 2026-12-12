@@ -46,6 +46,7 @@ const paths = {
   folder: '<path d="M3 6h7l2 2h9v12H3z"/>',
   check: '<path d="m4 12 5 5L20 6"/>',
   pen: '<path d="m4 20 1-6L16 3l5 5L10 19zm9-14 5 5"/>',
+  grip: '<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3.5"/>',
   filter:
     '<path d="M3 7h8m4 0h6M3 17h3m5 0h10"/><circle cx="13" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   spark: '<path d="m12 2 2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5z"/>',
