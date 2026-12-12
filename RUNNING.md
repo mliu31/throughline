@@ -24,7 +24,7 @@ The personal workspace starts with [Epic records by visit](http://localhost:5173
 2. Open **Dizziness on standing → Prepare visit brief**. The chart records a 10 mg prescription. The patient reports taking 5 mg. The two assessments consider different explanations and leave the cause open.
 3. Edit the brief and select **Share selection**. Choose sections, source excerpts, and an expiry. Open the link in a separate browser session. Revoke it under **Visit briefs**.
 4. **Add entry** accepts a problem before a diagnosis or system is known. Save a note ahead of a visit and later use **Link a record**. **My journal** also supports reviewing, editing, discarding, and approving a consented synthetic transcript draft.
-5. Under **Record sources**, import a PDF, JPEG, or PNG and optionally transcribe a source excerpt. The original scan is retained.
+5. Under **Records → Sources**, import a PDF, JPEG, or PNG and optionally transcribe a source excerpt. The original scan is retained.
 
 The area selector groups patient-friendly body systems separately from specialties that span the body, such as oncology and psychiatry. Areas appear on a problem’s graph when its records have a link to them. The navigation vocabulary draws on [MedlinePlus Health Topics](https://medlineplus.gov/healthtopics.html) and the [ABIM Internal Medicine blueprint](https://www.abim.org/Media/h5whkrfe/internal-medicine.pdf).
 
@@ -45,7 +45,7 @@ For imaging orders and referrals, register the available R4 ServiceRequest read 
 
 ## Authorize a source
 
-Register throughline as a patient-facing standalone public client with authorization code and S256 PKCE. For Epic, obtain the appropriate nonproduction or production client ID and register the requested patient read APIs. For athenahealth, use a three-legged patient PHR app using Certified APIs. Register the exact callback shown in **Record sources**. The default is `http://localhost:5173/oauth/callback`. For a registered HTTPS loopback callback, set `ASTER_TLS_CERT` and `ASTER_TLS_KEY` to a trusted localhost certificate and its private key, then open the HTTPS workspace. [Epic patient-app registration](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps) · [athenahealth onboarding](https://docs.athenahealth.com/api/guides/onboarding-overview) · [athenahealth patient authorization](https://docs.athenahealth.com/api/guides/authorize-endpoint)
+Register throughline as a patient-facing standalone public client with authorization code and S256 PKCE. For Epic, obtain the appropriate nonproduction or production client ID and register the requested patient read APIs. For athenahealth, use a three-legged patient PHR app using Certified APIs. Register the exact callback shown in the connection setup under **Records → Sources**. The default is `http://localhost:5173/oauth/callback`. For a registered HTTPS loopback callback, set `ASTER_TLS_CERT` and `ASTER_TLS_KEY` to a trusted localhost certificate and its private key, then open the HTTPS workspace. [Epic patient-app registration](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps) · [athenahealth onboarding](https://docs.athenahealth.com/api/guides/onboarding-overview) · [athenahealth patient authorization](https://docs.athenahealth.com/api/guides/authorize-endpoint)
 
 ```powershell
 $env:SMART_ENV = "sandbox"
@@ -55,7 +55,7 @@ $env:ATHENA_CLIENT_ID = "<athenahealth preview client ID>"
 npm.cmd start
 ```
 
-Open **Record sources** and connect to the vendor using a sandbox patient. The service requests the patient context and read access to Patient, Encounter, Observation, Condition, MedicationRequest, DiagnosticReport, DocumentReference, and Binary. athenahealth also requests OpenID, verifies the signed ID token, and checks its nonce. Override a registration’s read scopes with `EPIC_SCOPES` or `ATHENA_SCOPES`. Reconnect to refresh. Access tokens stay in memory during the import.
+Open **Records → Sources** and connect to the vendor using a sandbox patient. The service requests the patient context and read access to Patient, Encounter, Observation, Condition, MedicationRequest, DiagnosticReport, DocumentReference, and Binary. athenahealth also requests OpenID, verifies the signed ID token, and checks its nonce. Override a registration’s read scopes with `EPIC_SCOPES` or `ATHENA_SCOPES`. Reconnect to refresh. Access tokens stay in memory during the import.
 
 The patient preview displays identity details and the number of records retrieved. Confirm the patient before saving. Reimports use the issuer, resource type, and resource ID to update the same record. Coverage is reported for each search, including partial results. Imported encounter references create graph connections. Use the actual assessment and **Link a record** to add a clinician’s hypothesis to a problem.
 
@@ -97,4 +97,4 @@ Share URLs are immutable snapshots of the selected material, valid for 1, 7, or 
 
 Run node server.mjs with Node 22+ and open http://localhost:5173/?wrapped or select Wrapped in the navigation. The sample workspace has a 2025 recovery note and a separate fictional 14-card example in the year selector. Personal recaps only use your saved records. A completed encounter is a finished FHIR Encounter or a visit you confirmed. Different source IDs remain separate, even if two systems describe the same visit. Service labels may differ from specialties. Clinicians are grouped by their displayed names. Gaps describe the available records only. Screenings and vaccines are illustrated in the example only.
 
-Record sources lets you add completed visits and save integration requests for either a practice or EHR. Requests are stored in the current local profile and never submitted to a central service. This package contains no saved workspace data. Live vendor authorization still requires registration and testing.
+**Records → Sources** lets you add completed visits and save integration requests for either a practice or EHR. Requests are stored in the current local profile and never submitted to a central service. This package contains no saved workspace data. Live vendor authorization still requires registration and testing.

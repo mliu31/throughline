@@ -9,7 +9,7 @@ import net from "node:net";
 import { once } from "node:events";
 import { edge, generateBrief, ids, includeBodyAreas, loadWorkspace, related, reportType, seed } from "./model.mjs";
 import { filteredMap, focusBranch, inCareWindow, problemBranches, renderMap } from "./public/map.js";
-import { resolvedAt, snapshot, sourceVisits } from "./public/history.js";
+import { recordGroups, resolvedAt, snapshot, sourceVisits } from "./public/history.js";
 import * as smart from "./smart.mjs";
 
 test("visit history follows source links and keeps same-day visits separate", () => {
@@ -67,6 +67,23 @@ test("only diagnostic reports with imaging evidence are shown as imaging reports
   assert.equal(reportType(report("Echo")), "imaging");
   assert.equal(reportType(report("LAB")), "report");
   assert.equal(reportType({ ...report("RAD"), resourceType: "Observation" }), undefined);
+});
+
+test("record sorting keeps encounter dates, practice settings, departments and clinician roles distinct", () => {
+  const entries = [
+    { visit: { id: "undated", clinicians: ["Physician"] }, source: { name: "Epic" }, records: [] },
+    { visit: { id: "first", date: "2026-04-12", encounterStart: "2026-04-12T10:00:00Z",
+      department: "Imaging suite", clinicians: ["NP"] }, source: { name: "Epic" }, records: [] },
+    { visit: { id: "second", date: "2026-04-12", encounterStart: "2026-04-12T14:00:00Z",
+      department: "West Clinic", organization: "Hospital", clinicians: ["Dr. Ellis"] },
+      source: { name: "athenahealth" }, records: [{ practiceSetting: "Cardiology" }] },
+  ];
+  const group = sort => recordGroups(entries, sort).map(([label, visits]) => [label, visits.map(({ visit }) => visit.id)]);
+  assert.deepEqual(group("date"), [["", ["second", "first", "undated"]]]);
+  assert.deepEqual(group("system"), [["Epic", ["first", "undated"]], ["Hospital", ["second"]]]);
+  assert.deepEqual(group("specialty"), [["Cardiology", ["second"]], ["Imaging suite", ["first"]], ["", ["undated"]]]);
+  assert.deepEqual(group("clinician"), [["Dr. Ellis", ["second"]], ["", ["first", "undated"]]]);
+  assert.equal(recordGroups(entries, "date")[0][1][1].specialty, "");
 });
 
 test("both graph perspectives point to the same original evidence", () => {

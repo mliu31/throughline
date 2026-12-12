@@ -74,16 +74,38 @@ export function related(db, id) {
   );
 }
 
+function visitTime(visit) {
+  const time = Date.parse(visit.encounterStart || visit.date);
+  return Number.isFinite(time) ? time : -Infinity;
+}
+
+export function recordGroups(entries, sort) {
+  const newest = entries.map(entry => {
+    const { visit, records, source } = entry;
+    const settings = [...new Set(records.map(record => record.practiceSetting).filter(Boolean))];
+    const specialty = visit.specialty || (settings.length === 1 ? settings[0] : "");
+    const clinicians = [...new Set(visit.clinicians || [])].filter(name =>
+      !/^(physician|doctor|provider|practitioner|nurse|np|pa|nurse practitioner|physician assistant|unknown)$/i.test(name.trim()));
+    return { ...entry, system: visit.organization || source.name, specialty, clinicians };
+  }).sort((a, b) => visitTime(b.visit) - visitTime(a.visit));
+  if (sort === "date") return [["", newest]];
+  const groups = new Map();
+  for (const entry of newest) {
+    const label = sort === "system" ? entry.system :
+      sort === "specialty" ? entry.specialty || entry.visit.department : entry.clinicians[0];
+    if (!groups.has(label || "")) groups.set(label || "", []);
+    groups.get(label || "").push(entry);
+  }
+  return [...groups].sort(([a], [b]) => Number(!a) - Number(!b) || a.localeCompare(b));
+}
+
 export function sourceVisits(db, source) {
   const records = db.nodes.filter(n => n.source === source).sort((a, b) =>
     (b.date || "").localeCompare(a.date || "")
   );
   const byId = new Map(records.map(n => [n.id, n]));
-  const visits = new Map(records.filter(n => n.kind === "visit").sort((a, b) => {
-    const aTime = Date.parse(a.encounterStart || a.date);
-    const bTime = Date.parse(b.encounterStart || b.date);
-    return Number.isNaN(aTime) || Number.isNaN(bTime) ? 0 : bTime - aTime;
-  }).map(n => [n.id, new Map()]));
+  const visits = new Map(records.filter(n => n.kind === "visit").sort((a, b) => visitTime(b) - visitTime(a))
+    .map(n => [n.id, new Map()]));
   const referenced = new Map();
   const linked = new Set();
   const encountersByRecord = new Map();

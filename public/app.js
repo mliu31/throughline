@@ -1,12 +1,17 @@
 import { openWrapped } from "./wrapped.js";
 import { esc, icon, kinds } from "./icons.js";
 import { enableDragging, filteredMap, focusBranch, inCareWindow, isExploratory, problemBranches, renderMap } from "./map.js";
-import { related as linkedRecords, resolvedAt, snapshot, sourceVisits } from "./history.js";
+import { recordGroups, related as linkedRecords, resolvedAt, snapshot, sourceVisits } from "./history.js";
 const root = document.querySelector("#root"), dialog = document.querySelector("#dialog");
 const defaultTimelineFilters = { search: "", source: "", kind: "" };
+const recordSorts = [
+  { id: "date", title: "Newest first" }, { id: "system", title: "Health system" },
+  { id: "specialty", title: "Specialty / department" }, { id: "clinician", title: "Clinician" },
+];
 const s = {
   page: null,
   recordSource: "",
+  recordSort: "date",
   view: "problems",
   focus: "dizzy",
   selected: null,
@@ -52,7 +57,7 @@ const nav = {
   Timeline: "timeline", Wrapped: "clock",
   "My journal": "journal",
   "Visit briefs": "brief",
-  "Record sources": "source",
+  Records: "source",
 };
 const action = (label, a, ico = "", cls = "btn", val = "") =>
   '<button class="' + cls + '" data-act="' + a + '" data-val="' + esc(val) + '">' +
@@ -93,7 +98,7 @@ function modal(title, html) {
 async function reload() {
   db = await api("state");
   if (!s.page) {
-    s.page = db.demo ? "Health map" : "Record sources";
+    s.page = db.demo ? "Health map" : "Records";
     s.recordSource = db.demo ? "" : "epic";
   }
   if (!s.activeProblem) s.activeProblem = localStorage.getItem(problemStorageKey());
@@ -107,16 +112,18 @@ async function reload() {
 function go(page, source = "") {
   s.page = page;
   s.recordSource = source;
-  const url = new URL(location.href);
-  if (!source && url.searchParams.has("source")) {
-    url.searchParams.delete("source");
-    history.replaceState(null, "", url);
-  }
+  if (page === "Records") setRecordsUrl();
+  else if (new URLSearchParams(location.search).has("source")) history.replaceState(null, "", "/");
   s.search = "";
   s.full = false;
   document.body.classList.remove("drawer");
   draw();
   window.scrollTo(0, 0);
+}
+function setRecordsUrl() {
+  const query = new URLSearchParams({ source: s.recordSource || "all" });
+  if (s.recordSort !== "date") query.set("sort", s.recordSort);
+  history.replaceState(null, "", `/?${query}`);
 }
 function navItem(name) {
   const active = s.page === name;
@@ -148,19 +155,16 @@ function draw() {
     '<aside id="sidebar"><div class="brand">' + wordmark + '</div><nav aria-label="Main navigation">' +
     navItem("Health map") +
     ["Timeline", "My journal", "Visit briefs", "Wrapped"].map(navItem).join("") +
-    '<hr>' + navItem("Record sources") + '</nav><div class="asidebottom"><button class="profile" ' +
+    '<hr>' + navItem("Records") + '</nav><div class="asidebottom"><button class="profile" ' +
     'data-act="workspace" aria-label="' + esc(name) + ', ' + workspace + '"><span class="avatar">' + esc(initials) +
     "</span><span><b>" + esc(name) + "</b><small>" + workspace +
     "</small></span>" + icon("down", 14) + '</button></div></aside><button class="navscrim" data-act="menu" tabindex="-1" aria-label="Close navigation"></button><div class="main"><header class="mobilebar"><div>' +
     '<button class="iconbtn" data-act="menu" aria-controls="sidebar" aria-expanded="' + document.body.classList.contains("drawer") +
     '" aria-label="Navigation">' + icon("menu", 20) + '</button><span class="mobilewordmark">throughline</span></div>' +
     action(workspace, "workspace", "", "workspacelink") + '</header><main><div class="pageheading"><h1>' + esc(s.page) + "</h1>" +
-    action(
-      s.page === "Record sources" ? "Import scan" : "Add entry",
-      s.page === "Record sources" ? "scan" : "entry",
-      "plus",
-      s.page === "Health map" ? "btn" : "btn primary",
-    ) + "</div>" + pageContent() + "</main></div>";
+    (s.page === "Records" ? action("Sources", "manageRecords", "source") :
+      action("Add entry", "entry", "plus", s.page === "Health map" ? "btn" : "btn primary")) +
+    "</div>" + pageContent() + "</main></div>";
   bindMapDragging();
 }
 function bindMapDragging() {
@@ -293,7 +297,7 @@ function mapPanel() {
 function pageContent() {
   if (s.page === "Health map") return mapPage();
   if (s.page === "Timeline") return timelinePage();
-  if (s.page === "Record sources") return sourcesPage();
+  if (s.page === "Records") return recordsPage();
   if (s.page === "Visit briefs") {
     return '<section class="listcard"><h2>Your problems</h2>' + (problems().map((n) =>
       '<div class="listline">' + boxicon("problem") + "<div><b>" + esc(n.title) + "</b><small>" +
@@ -412,75 +416,99 @@ function details() {
       : action("View linked records", "history", "clock", "btn wide", n.id)) +
     "</div></section>";
 }
-function sourcesPage() {
-  if (s.recordSource) {
-    return '<section class="listcard">' + action("All record sources", "page", "arrow", "textbtn", "Record sources") +
-      sourceCard(s.recordSource, db.sources[s.recordSource], true) + '</section>';
-  }
-  return '<section class="listcard"><h2>Health systems</h2>' +
-    Object.entries(db.sources).map(([key, source]) => sourceCard(key, source)).join("") +
-    (db.demo ? "<p>This workspace uses fictional sample records.</p>" : "") +
-    '</section><section class="listcard"><h2>Paper records</h2>' +
-    (db.nodes.filter((n) => n.kind === "scan").map(row).join("") || "<p>No scans imported.</p>") +
-    '</section><section class="listcard"><h2>Missing a connection?</h2><p>Add a visit now or save a request for another practice or EHR.</p>'+
-    action("Add a completed visit","outsideVisit","plus","btn") + " " + action("Request an integration","integration","source","btn primary")+
-    (db.integrationRequests||[]).map(r=>'<p>'+esc(r.name)+' · Saved locally, not sent</p>').join("")+"</section>";
+function recordSources() {
+  const sources = Object.entries(db.sources);
+  if (db.nodes.some(n => n.source === "journal" && n.kind === "visit")) sources.push(["journal", { name: "Patient-entered visits" }]);
+  if (db.nodes.some(n => n.source === "paper")) sources.push(["paper", { name: "Paper records" }]);
+  return sources;
 }
-function sourceCard(key, source, focused = false) {
-  const { visits, referenced, unlinked } = sourceVisits(db, key);
-  const connect = source.lastSync && !db.demo ? "Refresh " + source.vendor :
-    key === "athena" ? "Log in with athenahealth" : "Connect with MyChart";
-  const status = source.lastSync ? (db.demo ? "Sample records from " : "Last import ") + fmt(source.lastSync, true) :
-    "No imports yet";
-  const title = focused ? '<h2>' + esc(source.name + " visits") + '</h2>' : '<h3>' + esc(source.name) + '</h3>';
-  return '<article class="sourcecard"><header class="sourceheading">' + boxicon("visit") +
-    '<div>' + title + '<p>' + esc(status) + '</p></div><div class="sourceactions">' +
-    (!focused ? '<a href="/?source=' + encodeURIComponent(key) + '" class="btn">Visit history</a>' : "") +
-    ((visits.length || referenced.length || unlinked.length) ? action("All records", "sourceRecords", "timeline", "textbtn", key) : "") +
-    action(connect, "connect", "", "btn", key) + "</div></header>" +
-    (visits.length ? '<div class="sourcevisits"><p class="visitsort">' + visits.length +
-      (visits.length === 1 ? ' visit' : ' visits') + ' · newest first</p>' +
-      visits.map(entry => visitCard(entry, source)).join("") + "</div>" : '<p>No visits imported.</p>') +
-    referenced.map(({ display, records }) => '<details class="sourceunlinked"><summary>' +
-      esc(display || "Visit") + ' · Details unavailable <span>(' + records.length + ')</span></summary>' +
-      '<p>' + esc(source.vendor) + ' linked these records to the same visit. The visit details are unavailable.</p>' +
-      groupedVisitRecords(records, null) + "</details>").join("") +
-    (unlinked.length ? '<details class="sourceunlinked"><summary>Records without a visit link <span>(' +
-      unlinked.length + ')</span></summary><p>These records are in this chart without a link to a specific visit.</p>' +
-      groupedVisitRecords(unlinked, null) + "</details>" : "") +
-    sourceCoverage(source.coverage) + "</article>";
+function recordSync(key, source) {
+  if (!source.vendor) return "";
+  if (db.demo && source.lastSync) return '<span class="record-sync">Sample records</span>';
+  if (!source.lastSync) return action(key === "athena" ? "Connect athenahealth" : "Connect MyChart", "connect", "", "btn", key);
+  const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(source.lastSync));
+  return '<div class="record-sync">' + iconButton(`Refresh ${source.vendor}`, "connect", "refresh", key) +
+    '<time datetime="' + esc(source.lastSync) + '">Imported ' + date + '</time></div>';
+}
+function recordsPage() {
+  const sources = recordSources();
+  const selected = sources.find(([key]) => key === s.recordSource);
+  const connected = sources.filter(([, source]) => source.vendor && source.lastSync);
+  const sync = selected || (connected.length === 1 ? connected[0] : null);
+  const histories = (selected ? [selected] : sources).map(([key, source]) => ({ key, source, ...sourceVisits(db, key) }));
+  const visits = histories.flatMap(({ visits, source }) => visits.map(entry => ({ ...entry, source })));
+  const showSource = !selected && s.recordSort !== "system";
+  const groups = recordGroups(visits, s.recordSort);
+  const unknownGroup = s.recordSort === "clinician" ? "Clinician not listed" : "Specialty or department not listed";
+  return '<div class="records-hub"><div class="record-toolbar"><div class="record-filters">' +
+    '<label for="record-source">Source<select id="record-source">' + options([
+      { id: "", title: "All sources" }, ...sources.map(([id, source]) => ({ id, title: source.name })),
+    ], s.recordSource) + '</select></label><label for="record-sort">Sort by<select id="record-sort">' +
+    options(recordSorts, s.recordSort) + '</select></label></div>' + (sync ? recordSync(...sync) : "") + '</div>' +
+    (visits.length ? '<div class="record-groups">' + groups.map(([name, entries]) => '<section class="record-group">' +
+      (s.recordSort === "date" ? '<h2>Visits <span>' + visits.length + '</span></h2>' :
+        '<h2>' + esc(name || unknownGroup) + '</h2>') +
+      '<div class="sourcevisits">' + entries.map(entry => visitCard(entry, showSource)).join("") + '</div></section>').join("") +
+      '</div>' : '<p class="records-empty">No visits to show.</p>') + otherRecords(histories, !selected) + '</div>';
+}
+function otherRecords(histories, showSource) {
+  const other = histories.filter(history => history.referenced.length || (history.key !== "journal" && history.unlinked.length));
+  if (!other.length) return "";
+  const count = new Set(other.flatMap(({ key, referenced, unlinked }) => [
+    ...referenced.flatMap(group => group.records), ...(key === "journal" ? [] : unlinked),
+  ].map(record => record.id))).size;
+  return '<details class="records-other"><summary>Other records <span>' + count + '</span></summary>' +
+    other.map(({ key, source, referenced, unlinked }) => '<section class="record-other-source">' +
+      (showSource ? '<h3>' + esc(source.name) + '</h3>' : "") +
+      referenced.map(({ display, records }) => '<details class="sourceunlinked"><summary>' +
+        esc(display || "Visit") + ' <small>· Visit details unavailable</small> <span>' + records.length + '</span></summary>' +
+        groupedVisitRecords(records, null) + '</details>').join("") +
+      (key !== "journal" && unlinked.length ? '<details class="sourceunlinked"><summary>Without a visit link <span>' +
+        unlinked.length + '</span></summary>' + groupedVisitRecords(unlinked, null) + '</details>' : '') +
+      (source.vendor ? action("Open source timeline", "sourceRecords", "timeline", "textbtn", key) : "") + '</section>').join("") + '</details>';
+}
+function manageRecords() {
+  modal("Sources", '<div class="record-connections">' + Object.entries(db.sources).map(([key, source]) =>
+    '<section class="record-connection"><div><strong>' + esc(source.name) + '</strong>' + recordSync(key, source) +
+    '</div>' + sourceCoverage(source.coverage) + '</section>').join("") + '</div><div class="formactions record-source-tools">' +
+    action("Import scan", "scan", "plus") + action("Add visit", "outsideVisit", "plus") +
+    action("Request integration", "integration", "source") + '</div>' +
+    (db.integrationRequests || []).map(request => '<p class="meta">' + esc(request.name) + ' · Request saved locally</p>').join(""));
 }
 const visitSections = [
-  ["Visit & notes", [["document", "Clinical notes"], ["condition", "Conditions"], ["other", "Other records"]], "No clinical notes linked in this import."],
-  ["Medications", [["treatment", "Medication orders"]], "No medication orders linked in this import."],
+  ["Visit & notes", [["document", "Clinical notes"], ["condition", "Conditions"], ["other", "Other records"]]],
+  ["Medications", [["treatment", "Medication orders"]]],
   ["Orders & results", [["request", "Referrals and orders"], ["visit", "Visits linked to an order"],
-    ["imaging", "Imaging reports"], ["report", "Other reports"], ["test", "Measurements and tests"]], "No orders or results linked in this import."],
+    ["imaging", "Imaging reports"], ["report", "Other reports"], ["test", "Measurements and tests"]]],
 ];
 function groupedVisitRecords(records, visit) {
   const byKind = new Map(visitSections.flatMap(([, groups]) => groups.map(([key]) => [key, []])));
   for (const record of records) (byKind.get(record.reportType || record.kind) || byKind.get("other")).push(record);
-  return visitSections.map(([title, groups, empty], index) => {
+  return visitSections.map(([title, groups], index) => {
     const lists = groups.map(([key, label]) => {
       const items = byKind.get(key);
       return items.length ? '<div class="visitsubgroup"><h5>' + label + '</h5>' + items.map(n => row(n, true)).join("") + '</div>' : "";
     }).join("");
-    if (!visit && !lists) return "";
     const original = visit && index === 0 ? action("Open visit record", "record", "folder", "textbtn", visit.id) : "";
-    return '<section class="visitrecords"><h4>' + title + '</h4>' + original + (lists || '<p>' + empty + '</p>') + '</section>';
+    if (!lists && !original) return "";
+    return '<section class="visitrecords"><h4>' + title + '</h4>' + original + lists + '</section>';
   }).join("");
 }
-function visitCard({ visit, records }, source) {
-  const clinicians = [...new Set(visit.clinicians || [])].join(", ") || "Clinician unavailable";
-  const metadata = [source.name, visit.specialty || "Specialty unavailable", clinicians].join(" · ");
+function visitCard({ visit, records, system, specialty, clinicians }, showSource) {
+  const place = specialty || visit.department;
+  const placeLabel = specialty ? specialty : place && `Department · ${place}`;
+  const metadata = [showSource && system, s.recordSort !== "specialty" && placeLabel,
+    s.recordSort === "clinician" ? clinicians.slice(1).join(", ") : clinicians.join(", ")].filter(Boolean).join(" · ");
   const issue = [
     ["Visit reason", visit.reasons],
+    ["Visit reason", records.filter(n => n.visitReason).map(n => n.title)],
     ["Visit diagnosis", visit.diagnoses],
     ["Linked condition", records.filter(n => n.kind === "condition" && n.title !== "Condition").map(n => n.title)],
     ["Linked problem", db.edges.filter(e => e.label === "discussed at" && e.to === visit.id)
       .map(e => node(e.from)).filter(n => n?.kind === "problem").map(n => n.title)],
   ].find(([, values]) => values?.length);
-  const issues = issue ? issue[0] + " · " + [...new Set(issue[1])].join(", ") : "Visit issue unavailable";
-  const status = visit.encounterStatus && visit.encounterStatus !== "finished"
+  const issues = issue ? issue[0] + " · " + [...new Set(issue[1])].join(", ") : "";
+  const status = ["planned", "cancelled", "entered-in-error"].includes(visit.encounterStatus)
     ? '<small class="visitstatus">' + esc(visit.encounterStatus.replaceAll("-", " ")) + '</small>' : "";
   const when = (visit.encounterStart || visit.date || "").slice(0, 10);
   const known = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(when) && Number.isFinite(Date.parse(when));
@@ -490,20 +518,19 @@ function visitCard({ visit, records }, source) {
   }).format(new Date(when)) : "";
   const date = known ? '<time class="visitdate" datetime="' + when + '">' + dateLabel + '</time>' :
     '<span class="visitdate missing">Visit date unavailable</span>';
-  return '<details class="sourcevisit"><summary><span class="visittitle">' +
-    date + '<strong>' + esc(visit.title) + '</strong>' + status +
-    '</span><small class="visitmeta">' + esc(metadata) + '</small><span class="visitreason">' + esc(issues) +
-    '</span></summary><div class="visitdetails">' + groupedVisitRecords(records, visit) + "</div></details>";
+  const title = visit.visitTypes?.at(-1) || visit.title;
+  return '<details class="sourcevisit"><summary><span class="visit-row">' + date +
+    '<span class="visit-copy"><span class="visittitle"><strong>' + esc(title) + '</strong>' + status + '</span>' +
+    (metadata ? '<small class="visitmeta">' + esc(metadata) + '</small>' : "") +
+    (issues ? '<span class="visitreason">' + esc(issues) + '</span>' : "") +
+    '</span></span></summary><div class="visitdetails">' + groupedVisitRecords(records, visit) + "</div></details>";
 }
 function sourceCoverage(coverage = {}) {
   const searches = Object.entries(coverage);
   if (!searches.length) return "";
   const incomplete = searches.filter(([, result]) => result.includes("incomplete"));
-  const notice = incomplete.length === 1 && incomplete[0][0] === "MedicationRequest"
-    ? "Medication orders couldn’t be fully imported"
-    : "Some records couldn’t be imported";
   return '<details class="sourcecoverage"><summary>Import details' +
-    (incomplete.length ? ' <span>' + notice + '</span>' : '') +
+    (incomplete.length ? ' <span>· Partial</span>' : '') +
     "</summary>" + searches.map(([name, result]) =>
       "<small>" + esc(name) + " · " + esc(result) + "</small>"
     ).join("") + "</details>";
@@ -673,10 +700,11 @@ async function act(a, v) {
   }
   if (a === "page" && v === "Wrapped") {
     document.body.classList.remove("drawer");
-    openWrapped(db, { timeline:()=>go("Timeline"), sources:()=>go("Record sources"), visit:outsideVisit, integration:requestIntegration, list:visits=>modal("Completed visits",visits.map(row).join("")), record });
+    openWrapped(db, { timeline:()=>go("Timeline"), sources:()=>go("Records"), visit:outsideVisit, integration:requestIntegration, list:visits=>modal("Completed visits",visits.map(row).join("")), record });
     return;
   }
   if (a === "page") return go(v);
+  if (a === "manageRecords") return manageRecords();
   if (a === "sourceRecords") {
     s.timeline = { ...defaultTimelineFilters, source: v };
     return go("Timeline");
@@ -863,6 +891,7 @@ async function act(a, v) {
     s.timeline = { ...defaultTimelineFilters };
     s.page = null;
     s.recordSource = "";
+    s.recordSort = "date";
     if (new URLSearchParams(location.search).has("source")) history.replaceState(null, "", "/");
     return reload();
   }
@@ -991,7 +1020,7 @@ document.addEventListener("submit", async (e) => {
   const data = new FormData(f), b = Object.fromEntries(data);
   const k = f.dataset.form;
   try {
-    if (k === "integration") { await api("integration",b); dialog.close(); await reload(); go("Record sources"); note("Request saved locally. Nothing was sent."); return; }
+    if (k === "integration") { await api("integration",b); dialog.close(); await reload(); go("Records"); note("Request saved locally. Nothing was sent."); return; }
     if (k === "entry") {
       if (b.kind === "problem") {
         delete b.problem;
@@ -1090,6 +1119,15 @@ function changeProblems(ids) {
   }
 }
 document.addEventListener("change", (e) => {
+  if (e.target.id === "record-source" || e.target.id === "record-sort") {
+    const { id, value } = e.target;
+    if (id === "record-source") s.recordSource = value;
+    else s.recordSort = value;
+    setRecordsUrl();
+    draw();
+    document.getElementById(id).focus({ preventScroll: true });
+    return;
+  }
   if (e.target.id === "careperiod") {
     s.period = Number(e.target.value);
     s.anchor = s.edge = null;
@@ -1416,16 +1454,17 @@ matchMedia("(max-width: 700px)").addEventListener("change", (e) => {
 });
 try {
   const q = new URLSearchParams(location.search);
-  const source = ["epic", "athena"].find(key => key === q.get("source"));
+  const source = ["all", "epic", "athena", "journal", "paper"].find(key => key === q.get("source"));
   if (source) {
-    s.page = "Record sources";
-    s.recordSource = source;
+    s.page = "Records";
+    s.recordSource = source === "all" ? "" : source;
+    s.recordSort = recordSorts.find(sort => sort.id === q.get("sort"))?.id || "date";
   }
   await reload();
   if(q.has("wrapped")) await act("page","Wrapped");
   if (q.has("import")) {
     const key = q.get("import"), p = await api("preview?key=" + encodeURIComponent(key));
-    go("Record sources", p.source);
+    go("Records", p.source);
     modal(
       "Confirm the patient",
       form(
@@ -1439,7 +1478,10 @@ try {
     );
   }
   if (q.has("syncError")) note(q.get("syncError"));
-  if (q.size) history.replaceState(null, "", source ? "/?source=" + source : "/");
+  if (q.size) {
+    if (s.page === "Records") setRecordsUrl();
+    else history.replaceState(null, "", "/");
+  }
 } catch (e) {
   root.textContent = e.message;
 }

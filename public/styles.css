@@ -110,7 +110,7 @@ aside nav hr {
   width: 100%;
   color: #eaf1e7;
 }
-.profile b, .profile small, .listline small, .sourcecard small {
+.profile b, .profile small, .listline small {
   display: block;
 }
 .profile b {
@@ -169,7 +169,7 @@ main {
   margin: auto;
   padding: 33px clamp(20px, 2.5vw, 44px) 40px;
 }
-.pageheading, .sectionhead, .cardbar, .tags, .detailtabs, .formactions, .listline, .sourcecard, .dialoghead {
+.pageheading, .sectionhead, .cardbar, .tags, .detailtabs, .formactions, .listline, .dialoghead {
   display: flex;
   align-items: center;
 }
@@ -543,7 +543,7 @@ h3 {
   left: 0;
   top: 4px;
 }
-.detailhistory small, .recordrow time, .activitygrid small, .meta, .listline small, .sourcecard small {
+.detailhistory small, .recordrow time, .activitygrid small, .meta, .listline small {
   font-size: 11px;
   color: var(--muted);
 }
@@ -616,49 +616,107 @@ h3 {
   font-size: 13px;
   white-space: pre-line;
 }
-.listline, .sourcecard {
+.listline {
   padding: 14px 0;
   gap: 12px;
   border-bottom: 1px solid var(--line);
 }
-.listline .btn, .sourcecard .btn {
+.listline .btn {
   margin-left: auto;
 }
-.sourcecard {
-  display: block;
-}
-.sourceheading, .sourceactions {
+.records-hub { max-width: 1120px; }
+.record-toolbar, .record-filters, .record-sync {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  gap: 12px;
 }
-.sourceactions {
-  margin-left: auto;
-  align-items: center;
+.record-toolbar {
+  align-items: end;
+  justify-content: space-between;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
 }
-.sourceheading p {
-  margin: 3px 0 0;
+.record-filters {
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  min-width: 0;
 }
-.sourceheading h2 { margin: 0; }
-.sourceactions a { color: var(--ink); }
-.sourcevisits {
+.record-filters label {
   display: grid;
-  gap: 10px;
-  margin-top: 13px;
+  gap: 4px;
+  margin: 0;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
 }
-.sourcevisits .visitsort { margin: 0; }
-.sourcevisit, .sourceunlinked {
+.record-filters select {
+  margin: 0;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 14px;
+  border-radius: 8px;
+}
+.record-sync {
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.record-sync .iconbtn {
+  width: 36px;
+  height: 36px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--green);
 }
-.sourcevisit summary, .sourceunlinked summary {
+.record-sync .iconbtn:hover { background: #edf3e7; }
+.record-groups { display: grid; gap: 24px; padding-top: 20px; }
+.record-group h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 9px;
+  font: 650 14px/1.4 var(--sans);
+  letter-spacing: normal;
+}
+.record-group h2 span, .records-other > summary span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sourcevisits, .records-other {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper);
+}
+.sourcevisit + .sourcevisit { border-top: 1px solid var(--line); }
+.records-empty { margin: 20px 0; color: var(--muted); }
+.records-other { margin-top: 24px; }
+.records-other > summary, .sourcevisit summary, .sourceunlinked summary {
   cursor: pointer;
-  padding: 11px 13px;
+  padding: 12px 16px;
 }
-.sourcevisit .visittitle {
-  display: inline-flex;
+.records-other > summary { font-weight: 600; }
+.records-other > summary span { margin-left: 6px; }
+.record-other-source { padding: 3px 16px 12px; }
+.record-other-source h3 { margin: 8px 0 0; font-size: 14px; }
+.sourceunlinked { border-top: 1px solid var(--line); }
+.visit-row {
+  display: inline-grid;
+  width: calc(100% - 22px);
+  vertical-align: top;
+  grid-template-columns: 118px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+}
+.visit-copy { min-width: 0; overflow-wrap: anywhere; }
+.visittitle {
+  display: flex;
   flex-wrap: wrap;
   gap: 4px 9px;
   align-items: baseline;
@@ -676,23 +734,27 @@ h3 {
 }
 .visitdate.missing { font-weight: 400; }
 .visitstatus { text-transform: capitalize; }
-.sourcevisit summary .visitmeta, .sourcevisit summary .visitreason {
+.visitmeta, .visitreason {
   display: block;
-  margin: 3px 0 0 16px;
-  overflow-wrap: anywhere;
+  margin-top: 2px;
 }
-.sourcevisit summary .visitreason {
-  font-size: 13px;
+.visitmeta {
+  color: var(--muted);
+  font-size: 12px;
 }
-.visitdetails, .sourceunlinked[open] {
-  padding: 0 13px 10px;
+.visitreason { font-size: 13px; }
+.visitdetails, .sourceunlinked > .visitrecords { padding-inline: 16px; }
+.visitdetails { border-top: 1px solid var(--line); }
+.record-connection + .record-connection { border-top: 1px solid var(--line); }
+.record-connection { padding: 10px 0; }
+.record-connection > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
 }
-.sourceunlinked[open] summary {
-  margin: 0 -13px;
-}
-.visitdetails {
-  border-top: 1px solid var(--line);
-}
+.record-source-tools { flex-wrap: wrap; }
 .visitrecords {
   padding: 12px 0;
 }
@@ -720,9 +782,6 @@ h3 {
 .visitrecords .recordrow .order-link {
   color: var(--green);
   margin-top: 2px;
-}
-.sourceunlinked {
-  margin-top: 8px;
 }
 .sourcecoverage {
   margin-top: 9px;
@@ -765,7 +824,7 @@ h3 {
   margin-left: auto;
   flex: none;
 }
-.recordrow:last-child, .sourcecard:last-child, .listline:last-child { border-bottom: 0; }
+.recordrow:last-child, .listline:last-child { border-bottom: 0; }
 .sectionhead h2 { margin: 0; }
 .full {
   position: fixed;
@@ -1077,18 +1136,8 @@ pre {
   .full .detail {
     overflow: visible;
   }
-  .sourcecard, .listline {
+  .listline {
     flex-wrap: wrap;
-  }
-  .sourceheading {
-    flex-wrap: wrap;
-  }
-  .sourceactions {
-    flex-basis: 100%;
-    justify-content: flex-start;
-  }
-  .sourceactions .btn {
-    margin-left: 0;
   }
   .timelinefilters {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1115,6 +1164,10 @@ pre {
   .recordrow time {
     max-width: 64px;
   }
+}
+@media (max-width: 480px) {
+  .record-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); width: 100%; }
+  .visit-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 .graphhead select {
   width: auto;

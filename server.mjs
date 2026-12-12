@@ -78,6 +78,11 @@ function state(db) {
         hasRaw: !!raw,
         resourceType: raw?.resourceType,
         reportType: reportType(raw),
+        ...(raw?.resourceType === "DocumentReference" ? { practiceSetting: conceptLabel(raw.context?.practiceSetting) || "" } : {}),
+        ...(raw?.resourceType === "Condition" ? {
+          visitReason: (raw.category || []).some(category => /^reason for visit$/i.test(category.text || "") ||
+            category.coding?.some(code => code.code === "reason-for-visit" || /^reason for visit$/i.test(code.display || ""))),
+        } : {}),
         ...(raw && issuer ? {
           encounterReferences: smart.encounterReferences(raw, issuer).map(({ reference, display }) => ({
             id: prefix + reference, display,
@@ -94,6 +99,10 @@ function state(db) {
           encounterStatus: raw.status || "",
           encounterStart: raw.period?.start || "",
           specialty: conceptLabel(raw.serviceType) || "",
+          department: (raw.location || []).find(item => item.location?.display)?.location.display || "",
+          organization: raw.serviceProvider?.display || "",
+          visitTypes: (raw.type || []).filter(type => !type.coding?.some(code => code.system === "http://www.ama-assn.org/go/cpt"))
+            .map(conceptLabel).filter(Boolean),
           mode: raw.class?.code === "VR" ? "Virtual" : "",
           reasons: [...(raw.reasonCode || []).map(conceptLabel), ...(raw.reasonReference || []).map(reasonLabel)].filter(Boolean),
           diagnoses: (raw.diagnosis || []).map(entry => reasonLabel(entry.condition)).filter(Boolean),
