@@ -122,10 +122,11 @@ export function serviceRequestReferences(resource, issuer) {
 }
 async function readAttachments(r, issuer, headers, budget) {
   const attachments = [];
-  for (const { attachment: a } of r.content || []) {
+  const report = r.resourceType === "DiagnosticReport";
+  for (const a of report ? r.presentedForm || [] : (r.content || []).map((c) => c.attachment)) {
     if (!a) continue;
     const item = {
-      title: a.title || "Clinical document",
+      title: a.title || (report ? "Report" : "Clinical document"),
       contentType: a.contentType || "application/octet-stream",
     };
     try {
@@ -257,6 +258,10 @@ export async function receive(query, session) {
           if (resourceReference(r.subject?.reference, s.issuer, "Patient") !== "Patient/" + pid) continue;
           const n = normalize(r, s.key, prefix);
           if (!n) continue;
+          // Epic can return one report under several categories. Download its files once.
+          if (t === "DiagnosticReport" && r.presentedForm?.length) {
+            n.attachments = records.get(n.id)?.attachments || await readAttachments(r, s.issuer, headers, budget);
+          }
           if (t === "DocumentReference") {
             n.attachments = await readAttachments(r, s.issuer, headers, budget);
             const plain = n.attachments.find((a) => a.available && a.contentType.startsWith("text/plain"));

@@ -293,6 +293,11 @@ for (const provider of ["epic", "athena"]) {
       if (u.pathname.endsWith("/Binary/doc")) {
         return new Response("Clinical assessment excerpt.", { headers: { "content-type": "text/plain" } });
       }
+      if (u.pathname.endsWith("/Binary/narrative")) {
+        assert.equal(options.headers.Accept, "text/html");
+        return new Response("<p>No acute findings.</p>", { headers: { "content-type": "text/html" } });
+      }
+      if (u.pathname.endsWith("/Binary/denied")) return new Response(null, { status: 403 });
       if (provider === "epic" && u.pathname.endsWith("/Encounter/referenced")) {
         return json({ resourceType: "Encounter", id: "referenced", subject: { reference: "Patient/" + pid } });
       }
@@ -340,7 +345,12 @@ for (const provider of ["epic", "athena"]) {
         r.context.related = [{ reference: `${issuer}/ServiceRequest/referral/_history/3` },
           { reference: "https://other.example/ServiceRequest/referral" }];
       }
-      if (t === "DiagnosticReport") r.basedOn = [{ reference: "ServiceRequest/item" }];
+      if (t === "DiagnosticReport") {
+        r.basedOn = [{ reference: "ServiceRequest/item" }];
+        r.presentedForm = [{ url: "Binary/narrative", contentType: "text/html", title: "Narrative" },
+          { url: "Binary/denied", contentType: "application/pdf" },
+          { url: "https://other.example/Binary/narrative", contentType: "text/html", title: "Outside" }];
+      }
       return json({
         resourceType: "Bundle",
         entry: [{ resource: r }, {
@@ -370,6 +380,13 @@ for (const provider of ["epic", "athena"]) {
     );
     assert.equal(db.nodes.filter((n) => n.kind === "document").length, 1);
     assert.equal(db.nodes.find((n) => n.kind === "document").text, "Clinical assessment excerpt.");
+    const files = db.nodes.find((n) => n.id.endsWith("/DiagnosticReport/item")).attachments;
+    assert.equal(Buffer.from(files[0].data, "base64").toString(), "<p>No acute findings.</p>");
+    assert.deepEqual(files.map(({ title, available, reason }) => [title, available, reason]), [
+      ["Narrative", true, undefined], ["Report", false, "Attachment returned HTTP 403"],
+      ["Outside", false, "External attachment was not retrieved"],
+    ]);
+    assert.equal(reads.filter((url) => url.endsWith("/Binary/narrative")).length, 2);
     assert.ok(db.edges.some((e) => e.label === "recorded at"));
     assert.ok(sourceVisits(db, provider).visits.find(({ visit }) => visit.id.endsWith("/visit")).records.some((n) => n.kind === "treatment"));
     assert.ok(!db.nodes.some((n) => n.id.endsWith("/wrong")));
@@ -443,6 +460,11 @@ test("owner workflows, shared snapshot, expiration, revocation, and reader isola
     hash: createHash("sha256").update("expired-fixture").digest("hex"),
     expires: "2000-01-01T00:00:00Z",
   });
+  initial.nodes.push({
+    id: "epic/DiagnosticReport/xray", kind: "test", source: "epic", title: "Chest X-ray", text: "Chest X-ray", date: "2026-05-14",
+    attachments: [{ title: "Narrative", contentType: "text/html", available: true,
+      data: Buffer.from("<p>No acute findings.</p>").toString("base64") }],
+  });
   await writeFile(path.join(dir, "demo.json"), JSON.stringify(initial));
   const child = spawn(process.execPath, ["server.mjs"], {
     env: {
@@ -473,6 +495,10 @@ test("owner workflows, shared snapshot, expiration, revocation, and reader isola
     assert.equal(r.status, 200, p);
     return r.json();
   };
+  const report = await fetch(owner + "/api/attachment?index=0&id=" + encodeURIComponent("epic/DiagnosticReport/xray"), { headers: { cookie } });
+  assert.equal(await report.text(), "<p>No acute findings.</p>");
+  assert.match(report.headers.get("content-type"), /^text\/html/);
+  assert.match(report.headers.get("content-security-policy"), /^sandbox; default-src 'none'/);
   const workspace=await send("state")
   assert.equal(recap(workspace,2026)[0][2],"2")
   const original = await send("source?id=" + encodeURIComponent(ids.bp));

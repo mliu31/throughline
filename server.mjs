@@ -273,20 +273,18 @@ async function handler(req, res, reader) {
         return send(200, fs.readFileSync(path.join(dir, n.id + ".scan")), n.mime);
       }
       if (p === "/api/attachment") {
-        const n = getNode(db, url.searchParams.get("id"), "document"),
+        const n = getNode(db, url.searchParams.get("id")),
           a = n.attachments?.[Number(url.searchParams.get("index"))];
         if (!a?.available) throw Error("Document content unavailable.");
         const mime = a.contentType.split(";")[0];
-        if (!["application/pdf", "text/plain", "image/jpeg", "image/png"].includes(mime)) {
-          res.setHeader("Content-Disposition", "attachment");
+        const inline = ["application/pdf", "text/plain", "text/html", "image/jpeg", "image/png"].includes(mime);
+        if (!inline) res.setHeader("Content-Disposition", "attachment");
+        // Source HTML is untrusted. Show it without scripts, outside requests, or access to this workspace.
+        if (mime === "text/html") {
+          res.setHeader("Content-Security-Policy",
+            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
         }
-        return send(
-          200,
-          Buffer.from(a.data, "base64"),
-          ["application/pdf", "text/plain", "image/jpeg", "image/png"].includes(mime)
-            ? mime
-            : "application/octet-stream",
-        );
+        return send(200, Buffer.from(a.data, "base64"), inline ? mime : "application/octet-stream");
       }
       if (p === "/api/preview") return send(200, smart.preview(url.searchParams.get("key"), sid + key));
       if (p === "/oauth/callback") {
