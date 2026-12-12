@@ -287,7 +287,12 @@ async function handler(req, res, reader) {
         return send(200, Buffer.from(a.data, "base64"), inline ? mime : "application/octet-stream");
       }
       if (p === "/api/preview") return send(200, smart.preview(url.searchParams.get("key"), sid + key));
+      // Leave the portal's page before the import starts. Its logout redirect can interrupt a slow response.
       if (p === "/oauth/callback") {
+        return send(200, '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="refresh" content="0;url=/oauth/import' +
+          escape(url.search) + '"><title>Importing records · throughline</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/share.css"><main><h1>Importing your records</h1><p role="status">This can take a minute. Keep this page open.</p></main></html>', "text/html");
+      }
+      if (p === "/oauth/import") {
         try {
           const k = await smart.receive(url.searchParams, sid + key);
           res.writeHead(303, { Location: "/?import=" + k });

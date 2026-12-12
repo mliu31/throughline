@@ -506,6 +506,13 @@ test("owner workflows, shared snapshot, expiration, revocation, and reader isola
   assert.equal(await report.text(), "<p>No acute findings.</p>");
   assert.match(report.headers.get("content-type"), /^text\/html/);
   assert.match(report.headers.get("content-security-policy"), /^sandbox; default-src 'none'/);
+  const callback = await fetch(owner + "/oauth/callback?code=a%22b&state=unknown", { headers: { cookie } });
+  const page = await callback.text();
+  assert.equal(callback.status, 200);
+  assert.match(page, /url=\/oauth\/import\?code=a%22b&amp;state=unknown"/);
+  const imported = await fetch(owner + "/oauth/import?code=a&state=unknown", { headers: { cookie }, redirect: "manual" });
+  assert.equal(imported.status, 303);
+  assert.match(imported.headers.get("location"), /syncError=.*expired/);
   const workspace=await send("state")
   assert.equal(recap(workspace,2026)[0][2],"2")
   const original = await send("source?id=" + encodeURIComponent(ids.bp));
