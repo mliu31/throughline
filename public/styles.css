@@ -651,6 +651,9 @@ h3 {
 .record-sorts button:hover { color: var(--green); }
 .records-by-source { display: grid; gap: 20px; }
 .records-source {
+  --record-selected: #e1eee5;
+  --record-selected-hover: #d9eadf;
+  --record-detail: #f5f9f5;
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -713,7 +716,14 @@ h3 {
 .sourcevisit > summary::-webkit-details-marker, .unlinked-records > summary::-webkit-details-marker { display: none; }
 .sourcevisit > summary:focus-visible, .unlinked-records > summary:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
 .sourcevisit > summary:hover, .unlinked-records > summary:hover { background: #f6f8f2; }
-.sourcevisit[open] > summary { background: #f0f5ee; }
+.sourcevisit[open] > summary, .unlinked-records[open] > summary {
+  color: var(--green);
+  background: var(--record-selected);
+  box-shadow: inset 4px 0 var(--green);
+}
+.sourcevisit[open] > summary:hover, .unlinked-records[open] > summary:hover {
+  background: var(--record-selected-hover);
+}
 .unlinked-records > summary { display: flex; align-items: center; gap: 8px; color: var(--green); font-weight: 600; }
 .unlinked-records > summary small { color: var(--muted); font-weight: 500; }
 .unlinked-records > summary .visit-chevron { margin-left: auto; }
@@ -762,7 +772,12 @@ details[open] > summary .visit-chevron { transform: rotate(90deg); }
   font-size: 12px;
 }
 .visitreason { font-size: 13px; }
-.visitdetails { padding-inline: 20px; border-top: 1px solid var(--line); background: #fbfcf8; }
+.visitdetails {
+  padding-inline: 20px;
+  border-top: 1px solid var(--line);
+  background: var(--record-detail);
+  box-shadow: inset 4px 0 var(--green);
+}
 .import-issues { padding: 0; list-style: none; display: grid; gap: 9px; }
 .import-issues li { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .import-issues li span, .record-provenance { color: var(--muted); font-size: 13px; }
@@ -793,6 +808,7 @@ details[open] > summary .visit-chevron { transform: rotate(90deg); }
 }
 .record-batch { margin-top: 9px; border: 1px solid var(--line); border-radius: 7px; }
 .record-batch > summary { cursor: pointer; padding: 7px 10px; color: var(--green); font-size: 13px; }
+.record-batch[open] > summary { background: var(--record-selected); }
 .record-batch > summary small { margin-left: 4px; color: var(--muted); }
 .visitrecords .recordrow small {
   display: -webkit-box;

@@ -432,9 +432,9 @@ function recordSync(key, source) {
   if (!source.vendor) return "";
   if (db.demo && source.lastSync) return '<span class="record-sync">Sample records</span>';
   if (!source.lastSync) return '<button type="button" class="btn" data-act="connect" data-val="' + esc(key) +
-    '" aria-label="Connect ' + esc(source.vendor) + '">Connect</button>';
+    '" aria-label="Connect ' + esc(source.name) + '">Connect</button>';
   const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(source.lastSync));
-  return '<div class="record-sync">' + iconButton(`Refresh ${source.vendor}`, "connect", "refresh", key) +
+  return '<div class="record-sync">' + iconButton(`Refresh ${source.name}`, "connect", "refresh", key) +
     '<div class="record-sync-status"><time datetime="' + esc(source.lastSync) + '">Imported ' + date + '</time>' +
     (partialImport(source.coverage) ? action("Partial import", "recordImport", "", "record-import-link", key) : "") + '</div></div>';
 }
@@ -453,7 +453,7 @@ function sourceSection({ key, source, visits, referenced, unlinked }) {
   ].map(entry => ({ ...entry, source }));
   const groups = recordGroups(entries, s.recordSort);
   const unknownGroup = s.recordSort === "clinician" ? "Clinician not listed" : "Specialty or department not listed";
-  const count = [visits.length ? visits.length + (visits.length === 1 ? " visit" : " visits") : "",
+  const count = [source.sandbox ? "Sandbox" : "", visits.length ? visits.length + (visits.length === 1 ? " visit" : " visits") : "",
     referenced.length ? referenced.length + " referenced" : ""].filter(Boolean).join(" · ");
   const loose = key !== "journal" && unlinked.length ? recordPanel("unlinked-" + key,
     '<span>Unlinked records</span><small>' + unlinked.length + '</small><span class="visit-chevron">' +

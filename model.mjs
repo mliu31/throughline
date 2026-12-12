@@ -12,6 +12,7 @@ export const vendors = {
     issuer: "https://api.platform.athenahealth.com/1366/brand/1/csg/21/fhir/r4",
   },
 };
+export const sandboxSourceNames = { epic: "Epic Hospital System", athena: "Test health system" };
 const concept = (value) => ({ text: value });
 const encounter = (id, name, date) => ({
   resourceType: "Encounter",
@@ -158,6 +159,13 @@ export function includeBodyAreas(db) {
 // Only replace relationships shipped with older sample workspaces.
 export function loadWorkspace(db) {
   includeBodyAreas(db);
+  for (const [key, vendor] of Object.entries(vendors)) {
+    const source = db.sources?.[key];
+    if (source?.name === `${vendor.vendor} sandbox`) {
+      source.name = sandboxSourceNames[key];
+      source.sandbox = true;
+    }
+  }
   for (const n of db.nodes) if (n.kind === "condition" && n.raw) {
     Object.assign(n, resolution(n.raw));
     if (!n.date) n.date = (n.raw.recordedDate || n.raw.onsetDateTime || n.raw.onsetPeriod?.start || "").slice(0, 10);

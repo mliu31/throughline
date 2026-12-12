@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
-import { edge, normalize, rtypes, vendors } from "./model.mjs";
+import { edge, normalize, rtypes, sandboxSourceNames, vendors } from "./model.mjs";
 const states = new Map(), previews = new Map();
 const nonce = () => randomBytes(32).toString("base64url");
 export function configuration(key) {
@@ -321,6 +321,7 @@ export async function receive(query, session) {
     session,
     source: s.key,
     issuer: s.issuer,
+    sandbox: s.sandbox,
     pid,
     display,
     dob: patient.birthDate,
@@ -356,8 +357,9 @@ export function confirm(key, session, db) {
   s.links.filter((e) => nodes.has(e.from) && nodes.has(e.to)).forEach((e) => links.set(e.id, e));
   db.edges = [...links.values()];
   Object.assign(src, {
-    name: configuration(s.source).sandbox ? vendors[s.source].vendor + " sandbox" : vendors[s.source].name,
+    name: s.sandbox ? sandboxSourceNames[s.source] : vendors[s.source].name,
     issuer: s.issuer,
+    sandbox: s.sandbox,
     mode: "Patient-authorized",
     patientId: s.pid,
     coverage: s.coverage,

@@ -96,6 +96,19 @@ test("source sections follow the latest visit instead of an import or future app
   assert.deepEqual(recordSourceOrder([emptySource, oldSource, recentSource]), [recentSource, oldSource, emptySource]);
 });
 
+test("older Epic sandbox profiles display the test hospital without changing source identity", () => {
+  const db = seed(true);
+  const issuer = "https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4";
+  Object.assign(db.sources.epic, { name: "Epic sandbox", issuer, patientId: "test-chart" });
+  loadWorkspace(db);
+  assert.equal(db.sources.epic.name, "Epic Hospital System");
+  assert.equal(db.sources.epic.sandbox, true);
+  assert.equal(db.sources.epic.vendor, "Epic");
+  assert.equal(db.sources.epic.issuer, issuer);
+  assert.equal(db.sources.epic.patientId, "test-chart");
+  assert.equal(db.sources.athena.name, "Campbell Clinic Orthopaedics");
+});
+
 test("both graph perspectives point to the same original evidence", () => {
   const db = seed(),
     p = filteredMap(db, { problemIds: ["dizzy"], view: "problems" }),
