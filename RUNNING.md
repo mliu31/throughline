@@ -15,6 +15,8 @@ Open [the private workspace](http://localhost:5173). Run `npm.cmd test` for the 
 
 The initial workspace is synthetic. Select the profile at the bottom of the sidebar to switch between the sample and a separate personal workspace. The site names in the sample identify the integration targets. The clinicians, visits, results, and statements are invented.
 
+The personal workspace starts with [Epic records by visit](http://localhost:5173/?source=epic), newest first. [athenahealth records by visit](http://localhost:5173/?source=athena) uses the same layout. Confirming an import saves the returned FHIR resources and available document attachments in the active profile under `ASTER_DATA`. Both pages read that local copy. Records with a source encounter reference appear under that visit. A later result can also appear under the ordering visit when the result references an imported order. Records without a supported visit link stay available separately.
+
 ## Try the case
 
 1. The map opens with all problems in view. Click a problem to zoom smoothly to its visits and evidence. Scroll back out to restore the overview. The next time you open the map, zooming in uses your last selected problem when available. Use **My problems** above the map to filter the records. Drag a node to rearrange its neighborhood. Select **Dizziness on standing** and **Blood pressure changes** together to see their shared blood pressure result. Drag the **Timeline** dot to see evidence through a year. It stays there until you move it again. The right endpoint is **Present**. The care period selector limits dated evidence to the last one, two, or five years leading up to that endpoint. **Show resolved** includes previously resolved problems, such as the sample ankle pain.
@@ -28,14 +30,18 @@ The area selector groups patient-friendly body systems separately from specialti
 
 ## Connection evidence
 
-Checked November 28, 2026. Public SMART discovery returned authorization and token endpoints with S256 PKCE at all four endpoints below. The authenticated flows ran against local mocks. Neither vendor sandbox has passed an authenticated patient read. Neither production site has supplied patient records to this project.
+Public SMART discovery returned authorization and token endpoints with S256 PKCE at all four endpoints below. The local test suite covers both vendors with mocks. On December 11, 2026, an authenticated Epic sandbox import saved 299 unique records for a synthetic patient. That import used the narrower authorization request `launch/patient patient/Patient.read` after the initial request failed. The default request later reached sign-in, but the reconnect ended before a second import. The athenahealth authenticated preview read and both production reads remain unverified.
 
 | Target | SMART discovery | Clinical data used in this build |
 | --- | --- | --- |
-| UW Health, Madison | [Production metadata](https://epicproxy.hosp.wisc.edu/FhirProxy/api/FHIR/R4/.well-known/smart-configuration) and [Epic sandbox metadata](https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4/.well-known/smart-configuration) responded | Synthetic Epic-shaped FHIR and assessment text |
+| UW Health, Madison | [Production metadata](https://epicproxy.hosp.wisc.edu/FhirProxy/api/FHIR/R4/.well-known/smart-configuration) and [Epic sandbox metadata](https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4/.well-known/smart-configuration) responded | Epic sandbox import included 5 visits and 5 clinical notes. The medication search returned HTTP 400. |
 | Campbell Clinic Orthopaedics, Memphis | [Production metadata](https://api.platform.athenahealth.com/1366/brand/1/csg/21/fhir/r4/.well-known/smart-configuration) and [athenahealth preview metadata](https://api.preview.platform.athenahealth.com/fhir/r4/.well-known/smart-configuration) responded | Synthetic athenahealth-shaped FHIR and assessment text |
 
 The Epic directory lists UW Health under organization 827. The federal Lantern organization feed lists Campbell Clinic East Memphis, Germantown, and Collierville at athena practice 1366, brand 1, chart-sharing group 21. The connector uses this site-specific audience and checks the returned production patient context before reading clinical data. [Epic endpoint directory](https://open.epic.com/MyApps/endpoints) · [Lantern organization directory](https://lantern.healthit.gov/?tab=downloads_tab) · [Campbell Clinic patient portal](https://www.campbellclinic.com/about-campbell-clinic/patient-portal/) · [athenahealth patient IDs](https://docs.athenahealth.com/api/fhir-r4/patient)
+
+In Epic's API picker, select **MedicationRequest.Search (Signed Medication Order) (R4)** for chart orders. The sandbox registration used **Order Template Medication**, which searches by `_id`. Throughline searches by patient. [Epic's order template API](https://fhir.epic.com/Specifications?api=10096)
+
+For imaging orders and referrals, register the available R4 ServiceRequest read and search APIs. Set `EPIC_SCOPES` or `ATHENA_SCOPES` to the registered patient read scopes, including `patient/ServiceRequest.read`. The adapter searches patient orders and reads missing request IDs cited by returned records. **Import details** shows coverage and failures. The order and referral path has been exercised with fictional FHIR responses from both vendors. [Epic order search](https://fhir.epic.com/Specifications?api=1054) · [Epic referral read](https://fhir.epic.com/Specifications?api=10164) · [athenahealth ServiceRequest](https://docs.athenahealth.com/api/fhir-r4/service-request)
 
 ## Authorize a source
 

@@ -624,6 +624,127 @@ h3 {
 .listline .btn, .sourcecard .btn {
   margin-left: auto;
 }
+.sourcecard {
+  display: block;
+}
+.sourceheading, .sourceactions {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.sourceactions {
+  margin-left: auto;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.sourceheading p {
+  margin: 3px 0 0;
+}
+.sourceheading h2 { margin: 0; }
+.sourceactions a { color: var(--ink); }
+.sourcevisits {
+  display: grid;
+  gap: 10px;
+  margin-top: 13px;
+}
+.sourcevisits .visitsort { margin: 0; }
+.sourcevisit, .sourceunlinked {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.sourcevisit summary, .sourceunlinked summary {
+  cursor: pointer;
+  padding: 11px 13px;
+}
+.sourcevisit .visittitle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  align-items: baseline;
+}
+.visitdate {
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.visitdate.missing, .visitstatus, .sourceunlinked summary span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.visitdate.missing { font-weight: 400; }
+.visitstatus { text-transform: capitalize; }
+.sourcevisit summary .visitmeta, .sourcevisit summary .visitreason {
+  display: block;
+  margin: 3px 0 0 16px;
+  overflow-wrap: anywhere;
+}
+.sourcevisit summary .visitreason {
+  font-size: 13px;
+}
+.visitdetails, .sourceunlinked[open] {
+  padding: 0 13px 10px;
+}
+.sourceunlinked[open] summary {
+  margin: 0 -13px;
+}
+.visitdetails {
+  border-top: 1px solid var(--line);
+}
+.visitrecords {
+  padding: 12px 0;
+}
+.visitrecords + .visitrecords { border-top: 1px solid var(--line); }
+.visitrecords h4 {
+  font-size: 14px;
+  margin: 0;
+}
+.visitsubgroup h5 {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+.visitrecords > p { margin-bottom: 0; }
+.sourcecoverage summary span {
+  margin-left: 7px;
+}
+.visitrecords .recordrow small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.visitrecords .recordrow .order-link {
+  color: var(--green);
+  margin-top: 2px;
+}
+.sourceunlinked {
+  margin-top: 8px;
+}
+.sourcecoverage {
+  margin-top: 9px;
+  font-size: 12px;
+}
+.sourcecoverage summary {
+  margin-bottom: 4px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.timelinefilters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.timelinefilters label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.timelinefilters input[type="search"] {
+  width: 100%;
+}
 .recordrow {
   display: flex;
   width: 100%;
@@ -958,6 +1079,22 @@ pre {
   }
   .sourcecard, .listline {
     flex-wrap: wrap;
+  }
+  .sourceheading {
+    flex-wrap: wrap;
+  }
+  .sourceactions {
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+  .sourceactions .btn {
+    margin-left: 0;
+  }
+  .timelinefilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .timelinefilters label:first-child {
+    grid-column: 1 / -1;
   }
   .legend {
     font-size: 9px;

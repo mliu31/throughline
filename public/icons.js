@@ -66,11 +66,13 @@ export const esc = (s) =>
   );
 export const kinds = {
   document: "Clinical note",
+  request: "Service request",
   problem: "Problem",
   system: "Body system",
   visit: "Visit",
   test: "Test",
   treatment: "Treatment",
+  request: "Order or referral",
   note: "Patient note",
   condition: "Condition",
   scan: "Paper record",

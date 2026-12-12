@@ -73,3 +73,77 @@ export function related(db, id) {
     (b.date || "").localeCompare(a.date || "")
   );
 }
+
+export function sourceVisits(db, source) {
+  const records = db.nodes.filter(n => n.source === source).sort((a, b) =>
+    (b.date || "").localeCompare(a.date || "")
+  );
+  const byId = new Map(records.map(n => [n.id, n]));
+  const visits = new Map(records.filter(n => n.kind === "visit").sort((a, b) => {
+    const aTime = Date.parse(a.encounterStart || a.date);
+    const bTime = Date.parse(b.encounterStart || b.date);
+    return Number.isNaN(aTime) || Number.isNaN(bTime) ? 0 : bTime - aTime;
+  }).map(n => [n.id, new Map()]));
+  const referenced = new Map();
+  const linked = new Set();
+  const encountersByRecord = new Map();
+  function group(record, id, display = "", relationship) {
+    const children = visits.get(id) || referenced.get(id)?.records || new Map();
+    if (!visits.has(id)) {
+      const encounter = referenced.get(id);
+      referenced.set(id, { display: encounter?.display || display, records: children });
+    }
+    if (relationship) {
+      if (!children.has(record.id)) children.set(record.id, { ...record, ...relationship });
+    } else {
+      children.set(record.id, record);
+      if (!encountersByRecord.has(record.id)) encountersByRecord.set(record.id, new Set());
+      encountersByRecord.get(record.id).add(id);
+    }
+    linked.add(record.id);
+  }
+  for (const { from, to, label } of db.edges) {
+    if (label !== "recorded at" && label !== "measured at") continue;
+    const visitId = visits.has(to) ? to : from;
+    const children = visits.get(visitId);
+    const record = byId.get(visitId === to ? from : to);
+    if (!children || !record || record.kind === "visit") continue;
+    group(record, visitId);
+  }
+  for (const record of records) {
+    if (record.kind === "visit") continue;
+    for (const { id, display } of record.encounterReferences || []) {
+      group(record, id, display);
+    }
+  }
+  const mentionedRequests = new Map();
+  for (const note of records.filter(record => record.kind === "document")) {
+    for (const id of note.requestReferences || []) {
+      const request = byId.get(id);
+      if (request?.resourceType !== "ServiceRequest") continue;
+      if (!mentionedRequests.has(id)) mentionedRequests.set(id, new Set());
+      for (const visitId of encountersByRecord.get(note.id) || []) {
+        group(request, visitId, "", { viaNote: note.title });
+        mentionedRequests.get(id).add(visitId);
+      }
+    }
+  }
+  for (const record of records) {
+    if (record.kind === "document" || record.kind === "request") continue;
+    for (const id of record.requestReferences || []) {
+      const request = byId.get(id);
+      if (request?.resourceType !== "ServiceRequest") continue;
+      for (const visitId of [...(encountersByRecord.get(id) || []), ...(mentionedRequests.get(id) || [])]) {
+        if (visitId !== record.id) group(record, visitId, "", { viaRequest: request.title });
+      }
+    }
+  }
+  return {
+    visits: [...visits].map(([id, children]) => ({
+      visit: byId.get(id),
+      records: [...children.values()].sort((a, b) => (b.date || "").localeCompare(a.date || "")),
+    })),
+    referenced: [...referenced.values()].map(({ display, records }) => ({ display, records: [...records.values()] })),
+    unlinked: records.filter(n => n.kind !== "visit" && !linked.has(n.id)),
+  };
+}

@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { edge, generateBrief, loadWorkspace, related, sectionTitles, seed, vendors } from "./model.mjs";
+import { edge, generateBrief, loadWorkspace, related, reportType, sectionTitles, seed, vendors } from "./model.mjs";
 import * as smart from "./smart.mjs";
 const root = path.dirname(fileURLToPath(import.meta.url)),
   dir = path.resolve(
@@ -60,20 +60,49 @@ function projection(n) {
   };
 }
 function state(db) {
+  const nodes = new Map(db.nodes.map(n => [n.id, n]));
+  const conceptLabel = value => value?.text || (value?.coding || []).find(coding => coding.display)?.display;
   return {
     ...db,
-    nodes: db.nodes.map(({ raw, attachments, ...n }) => ({
-      ...n,
-      attachments: attachments?.map(({ data, ...a }) => a),
-      hasRaw: !!raw,
-      ...(n.kind === "visit" && raw ? {
-        completed: raw.status === "finished",
-        specialty: raw.serviceType?.text || raw.serviceType?.coding?.find(c => c.display)?.display || "",
-        mode: raw.class?.code === "VR" ? "Virtual" : "",
-        clinicians: (raw.participant || []).filter(p => /^Practitioner\//.test(p.individual?.reference || ""))
-          .map(p => p.individual.display).filter(Boolean)
-      } : {}),
-    })),
+    nodes: db.nodes.map(({ raw, attachments, ...n }) => {
+      const issuer = db.sources[n.source]?.issuer;
+      const prefix = n.id.split("/")[0] + "/";
+      const reasonLabel = ref => {
+        if (ref?.display) return ref.display;
+        const reference = issuer && smart.resourceReference(ref?.reference, issuer, "Condition");
+        return reference && conceptLabel(nodes.get(prefix + reference)?.raw?.code);
+      };
+      return {
+        ...n,
+        attachments: attachments?.map(({ data, ...a }) => a),
+        hasRaw: !!raw,
+        resourceType: raw?.resourceType,
+        reportType: reportType(raw),
+        ...(raw && issuer ? {
+          encounterReferences: smart.encounterReferences(raw, issuer).map(({ reference, display }) => ({
+            id: prefix + reference, display,
+          })),
+          requestReferences: smart.serviceRequestReferences(raw, issuer).map(({ reference }) => prefix + reference),
+        } : {}),
+        ...(raw?.resourceType === "ServiceRequest" ? {
+          requestedFor: raw.occurrenceDateTime || raw.occurrencePeriod?.start || "",
+          requestStatus: raw.status || "",
+          requestIntent: raw.intent || "",
+        } : {}),
+        ...(n.kind === "visit" && raw ? {
+          completed: raw.status === "finished",
+          encounterStatus: raw.status || "",
+          encounterStart: raw.period?.start || "",
+          specialty: conceptLabel(raw.serviceType) || "",
+          mode: raw.class?.code === "VR" ? "Virtual" : "",
+          reasons: [...(raw.reasonCode || []).map(conceptLabel), ...(raw.reasonReference || []).map(reasonLabel)].filter(Boolean),
+          diagnoses: (raw.diagnosis || []).map(entry => reasonLabel(entry.condition)).filter(Boolean),
+          clinicians: (raw.participant || []).map(p => p.individual).filter(individual =>
+            issuer && ["Practitioner", "PractitionerRole"].some(type => smart.resourceReference(individual?.reference, issuer, type))
+          ).map(individual => individual.display).filter(Boolean)
+        } : {}),
+      };
+    }),
     shares: db.shares.map(({ id, title, expires, revoked, created }) => ({
       id,
       title,

@@ -1,10 +1,12 @@
 import { openWrapped } from "./wrapped.js";
 import { esc, icon, kinds } from "./icons.js";
 import { enableDragging, filteredMap, focusBranch, inCareWindow, isExploratory, problemBranches, renderMap } from "./map.js";
-import { related as linkedRecords, resolvedAt, snapshot } from "./history.js";
+import { related as linkedRecords, resolvedAt, snapshot, sourceVisits } from "./history.js";
 const root = document.querySelector("#root"), dialog = document.querySelector("#dialog");
+const defaultTimelineFilters = { search: "", source: "", kind: "" };
 const s = {
-  page: "Health map",
+  page: null,
+  recordSource: "",
   view: "problems",
   focus: "dizzy",
   selected: null,
@@ -26,6 +28,7 @@ const s = {
   narrow: matchMedia("(max-width: 700px)").matches,
   system: "",
   search: "",
+  timeline: { ...defaultTimelineFilters },
   full: false,
 };
 let db, graph, mapDb, mapIds, branches, mapFocus, stopDragging, brief, briefId, toastTimer;
@@ -61,7 +64,9 @@ const tag = (n) => '<span class="tag ' + n.kind + '">' + icon(n.kind, 13) + esc(
 const boxicon = (kind, size = 19) => '<span class="boxicon ' + kind + '">' + icon(kind, size) + "</span>";
 const problems = () => db.nodes.filter((n) => n.kind === "problem");
 const related = (id) => linkedRecords(db, id);
-const records = () => db.nodes.filter((n) => n.source).sort((a, b) => b.date.localeCompare(a.date));
+const records = () => db.nodes.filter((n) => n.source).sort((a, b) =>
+  (b.date || "").localeCompare(a.date || "")
+);
 async function api(path, body) {
   const res = await fetch(
     "/api/" + path,
@@ -87,6 +92,10 @@ function modal(title, html) {
 }
 async function reload() {
   db = await api("state");
+  if (!s.page) {
+    s.page = db.demo ? "Health map" : "Record sources";
+    s.recordSource = db.demo ? "" : "epic";
+  }
   if (!s.activeProblem) s.activeProblem = localStorage.getItem(problemStorageKey());
   const savedYear = Number(sessionStorage.getItem(yearStorageKey()));
   s.year = savedYear >= firstMapYear() && savedYear < new Date().getFullYear() ? savedYear : null;
@@ -95,8 +104,14 @@ async function reload() {
   );
   draw();
 }
-function go(page) {
+function go(page, source = "") {
   s.page = page;
+  s.recordSource = source;
+  const url = new URL(location.href);
+  if (!source && url.searchParams.has("source")) {
+    url.searchParams.delete("source");
+    history.replaceState(null, "", url);
+  }
   s.search = "";
   s.full = false;
   document.body.classList.remove("drawer");
@@ -108,10 +123,20 @@ function navItem(name) {
   return '<button class="navitem' + (active ? ' on' : '') + '"' + (active ? ' aria-current="page"' : '') + ' data-act="page" data-val="' +
     name + '" title="' + name + '">' + icon(nav[name], 17) + name + '</button>';
 }
-function row(n) {
+function row(n, inVisit) {
+  const result = !n.reportType && ["test", "treatment"].includes(n.kind) && n.text !== n.title ? n.text : "";
+  const subtitle = inVisit === true ? orderDetails(n) || result || n.author : [sourceName(n), n.author].filter(Boolean).join(" · ");
+  const relationship = n.viaNote ? "Referenced in visit note: " + n.viaNote : n.viaRequest ? "Linked to order: " + n.viaRequest : "";
+  const link = inVisit === true && relationship ? '<small class="order-link">' + esc(relationship) + '</small>' : "";
   return '<button class="recordrow" data-act="record" data-val="' + esc(n.id) + '">' + boxicon(n.kind) +
-    "<span><strong>" + esc(n.title) + "</strong><small>" + esc(sourceName(n)) + " · " + esc(n.author) +
-    "</small></span><time>" + fmt(n.date, true) + "</time>" + icon("next", 14) + "</button>";
+    "<span><strong>" + esc(n.title) + "</strong><small>" + esc(subtitle) +
+    "</small>" + link + "</span><time>" + fmt(n.date, true) + "</time>" + icon("next", 14) + "</button>";
+}
+function orderDetails(record) {
+  if (record.resourceType !== "ServiceRequest") return "";
+  const requestedFor = record.requestedFor?.slice(0, 10);
+  const label = requestedFor?.length === 10 ? fmt(requestedFor, true) : requestedFor;
+  return [record.requestIntent, record.requestStatus, label && "Requested for " + label].filter(Boolean).join(" · ");
 }
 function draw() {
   stopCamera();
@@ -267,6 +292,7 @@ function mapPanel() {
 }
 function pageContent() {
   if (s.page === "Health map") return mapPage();
+  if (s.page === "Timeline") return timelinePage();
   if (s.page === "Record sources") return sourcesPage();
   if (s.page === "Visit briefs") {
     return '<section class="listcard"><h2>Your problems</h2>' + (problems().map((n) =>
@@ -286,23 +312,48 @@ function pageContent() {
         "</div>"
       ).join("") || "<p>No briefs shared yet.</p>") + "</section>";
   }
-  const journal = s.page === "My journal";
-  return (journal
-    ? '<section class="listcard"><div class="sectionhead"><h2>Private drafts</h2>' +
-      action("Try synthetic transcript", "scribe", "spark", "btn") + "</div>" +
-      (db.drafts.map((d) => action("Review draft · " + fmt(d.created), "draft", "note", "btn", d.id)).join(
-        "",
-      ) || "<p>Review and approve a draft before adding it to your journal.</p>") + "</section>"
-    : "") +
-    '<section class="listcard"><div class="sectionhead"><h2>' + (journal ? "My entries" : "All activity") +
-    '</h2><input id="search" type="search" aria-label="Search history" placeholder="Search history" value="' +
-    esc(s.search) + '"></div><div id="results">' + rows(journal) + "</div></section>";
+  return '<section class="listcard"><div class="sectionhead"><h2>Private drafts</h2>' +
+    action("Try synthetic transcript", "scribe", "spark", "btn") + "</div>" +
+    (db.drafts.map((d) => action("Review draft · " + fmt(d.created), "draft", "note", "btn", d.id)).join("") ||
+      "<p>Review and approve a draft before adding it to your journal.</p>") + "</section>" +
+    '<section class="listcard"><div class="sectionhead"><h2>My entries</h2>' +
+    '<input id="search" type="search" aria-label="Search history" placeholder="Search history" value="' +
+    esc(s.search) + '"></div><div id="results">' + journalRows() + "</div></section>";
 }
-function rows(journal) {
+function journalRows() {
   return records().filter((n) =>
-    (!journal || n.source === "journal") &&
+    n.source === "journal" &&
     [n.title, n.text, n.author, sourceName(n)].join(" ").toLowerCase().includes(s.search.toLowerCase())
   ).map(row).join("") || "<p>No matching records.</p>";
+}
+function timelinePage() {
+  const entries = records();
+  const sources = new Map(entries.map((n) => [n.source, sourceName(n)]));
+  const types = new Map(entries.map((n) => [n.kind, kinds[n.kind] || n.kind]));
+  const select = (key, label, all, choices) => '<label>' + label + '<select data-timeline-filter="' + key + '">' +
+    options([{ id: "", title: all }, ...[...choices].map(([id, title]) => ({ id, title })).sort((a, b) =>
+      a.title.localeCompare(b.title)
+    )], s.timeline[key]) + "</select></label>";
+  const result = timelineResults(entries);
+  return '<section class="listcard"><div class="timelinefilters">' +
+    '<label>Search records<input type="search" placeholder="Title, text, or clinician" data-timeline-filter="search" value="' +
+    esc(s.timeline.search) + '"></label>' + select("source", "Source", "All sources", sources) +
+    select("kind", "Record type", "All types", types) + '</div><p id="timeline-count" role="status">' +
+    result.summary + '</p><div id="results">' + result.html + "</div></section>";
+}
+function timelineResults(entries) {
+  const { source, kind, search } = s.timeline;
+  const query = search.trim().toLowerCase();
+  const matches = entries.filter((n) =>
+    (!source || n.source === source) && (!kind || n.kind === kind) &&
+    [n.title, n.text, n.author, sourceName(n)].join(" ").toLowerCase().includes(query)
+  );
+  return {
+    summary: `${matches.length} ${matches.length === 1 ? "record" : "records"} · newest first`,
+    html: matches.map(row).join("") || (entries.length
+      ? "<p>No records match these filters.</p>"
+      : "<p>Your records will appear here after you connect a source or add an entry.</p>"),
+  };
 }
 function connections(id) {
   const edges = graph.edges.filter((e) => e.from === id || e.to === id);
@@ -362,23 +413,100 @@ function details() {
     "</div></section>";
 }
 function sourcesPage() {
+  if (s.recordSource) {
+    return '<section class="listcard">' + action("All record sources", "page", "arrow", "textbtn", "Record sources") +
+      sourceCard(s.recordSource, db.sources[s.recordSource], true) + '</section>';
+  }
   return '<section class="listcard"><h2>Health systems</h2>' +
-    Object.entries(db.sources).map(([k, v]) =>
-      '<div class="sourcecard">' + boxicon("visit") + "<div><h3>" + esc(v.name) + "</h3><p>" + esc(v.vendor) +
-      " · " + esc(v.mode) + "</p><small>" +
-      (v.lastSync ? (db.demo ? "Fixture snapshot " : "Last sync ") + fmt(v.lastSync, true) : "Never synced") +
-      "</small>" +
-      Object.entries(v.coverage || {}).map(([a, b]) => "<small>" + esc(a) + " · " + esc(b) + "</small>").join(
-        "",
-      ) + "</div>" +
-      action(k === "athena" ? "Log in with athenahealth" : "Connect with MyChart", "connect", "", "btn", k) +
-      "</div>"
-    ).join("") +
-    '<p>Authenticated vendor sandbox tests: neither has passed. The sample workspace uses synthetic records.</p></section><section class="listcard"><h2>Paper records</h2>' +
+    Object.entries(db.sources).map(([key, source]) => sourceCard(key, source)).join("") +
+    (db.demo ? "<p>This workspace uses fictional sample records.</p>" : "") +
+    '</section><section class="listcard"><h2>Paper records</h2>' +
     (db.nodes.filter((n) => n.kind === "scan").map(row).join("") || "<p>No scans imported.</p>") +
     '</section><section class="listcard"><h2>Missing a connection?</h2><p>Add a visit now or save a request for another practice or EHR.</p>'+
     action("Add a completed visit","outsideVisit","plus","btn") + " " + action("Request an integration","integration","source","btn primary")+
     (db.integrationRequests||[]).map(r=>'<p>'+esc(r.name)+' · Saved locally, not sent</p>').join("")+"</section>";
+}
+function sourceCard(key, source, focused = false) {
+  const { visits, referenced, unlinked } = sourceVisits(db, key);
+  const connect = source.lastSync && !db.demo ? "Refresh " + source.vendor :
+    key === "athena" ? "Log in with athenahealth" : "Connect with MyChart";
+  const status = source.lastSync ? (db.demo ? "Sample records from " : "Last import ") + fmt(source.lastSync, true) :
+    "No imports yet";
+  const title = focused ? '<h2>' + esc(source.name + " visits") + '</h2>' : '<h3>' + esc(source.name) + '</h3>';
+  return '<article class="sourcecard"><header class="sourceheading">' + boxicon("visit") +
+    '<div>' + title + '<p>' + esc(status) + '</p></div><div class="sourceactions">' +
+    (!focused ? '<a href="/?source=' + encodeURIComponent(key) + '" class="btn">Visit history</a>' : "") +
+    ((visits.length || referenced.length || unlinked.length) ? action("All records", "sourceRecords", "timeline", "textbtn", key) : "") +
+    action(connect, "connect", "", "btn", key) + "</div></header>" +
+    (visits.length ? '<div class="sourcevisits"><p class="visitsort">' + visits.length +
+      (visits.length === 1 ? ' visit' : ' visits') + ' · newest first</p>' +
+      visits.map(entry => visitCard(entry, source)).join("") + "</div>" : '<p>No visits imported.</p>') +
+    referenced.map(({ display, records }) => '<details class="sourceunlinked"><summary>' +
+      esc(display || "Visit") + ' · Details unavailable <span>(' + records.length + ')</span></summary>' +
+      '<p>' + esc(source.vendor) + ' linked these records to the same visit. The visit details are unavailable.</p>' +
+      groupedVisitRecords(records, null) + "</details>").join("") +
+    (unlinked.length ? '<details class="sourceunlinked"><summary>Records without a visit link <span>(' +
+      unlinked.length + ')</span></summary><p>These records are in this chart without a link to a specific visit.</p>' +
+      groupedVisitRecords(unlinked, null) + "</details>" : "") +
+    sourceCoverage(source.coverage) + "</article>";
+}
+const visitSections = [
+  ["Visit & notes", [["document", "Clinical notes"], ["condition", "Conditions"], ["other", "Other records"]], "No clinical notes linked in this import."],
+  ["Medications", [["treatment", "Medication orders"]], "No medication orders linked in this import."],
+  ["Orders & results", [["request", "Referrals and orders"], ["visit", "Visits linked to an order"],
+    ["imaging", "Imaging reports"], ["report", "Other reports"], ["test", "Measurements and tests"]], "No orders or results linked in this import."],
+];
+function groupedVisitRecords(records, visit) {
+  const byKind = new Map(visitSections.flatMap(([, groups]) => groups.map(([key]) => [key, []])));
+  for (const record of records) (byKind.get(record.reportType || record.kind) || byKind.get("other")).push(record);
+  return visitSections.map(([title, groups, empty], index) => {
+    const lists = groups.map(([key, label]) => {
+      const items = byKind.get(key);
+      return items.length ? '<div class="visitsubgroup"><h5>' + label + '</h5>' + items.map(n => row(n, true)).join("") + '</div>' : "";
+    }).join("");
+    if (!visit && !lists) return "";
+    const original = visit && index === 0 ? action("Open visit record", "record", "folder", "textbtn", visit.id) : "";
+    return '<section class="visitrecords"><h4>' + title + '</h4>' + original + (lists || '<p>' + empty + '</p>') + '</section>';
+  }).join("");
+}
+function visitCard({ visit, records }, source) {
+  const clinicians = [...new Set(visit.clinicians || [])].join(", ") || "Clinician unavailable";
+  const metadata = [source.name, visit.specialty || "Specialty unavailable", clinicians].join(" · ");
+  const issue = [
+    ["Visit reason", visit.reasons],
+    ["Visit diagnosis", visit.diagnoses],
+    ["Linked condition", records.filter(n => n.kind === "condition" && n.title !== "Condition").map(n => n.title)],
+    ["Linked problem", db.edges.filter(e => e.label === "discussed at" && e.to === visit.id)
+      .map(e => node(e.from)).filter(n => n?.kind === "problem").map(n => n.title)],
+  ].find(([, values]) => values?.length);
+  const issues = issue ? issue[0] + " · " + [...new Set(issue[1])].join(", ") : "Visit issue unavailable";
+  const status = visit.encounterStatus && visit.encounterStatus !== "finished"
+    ? '<small class="visitstatus">' + esc(visit.encounterStatus.replaceAll("-", " ")) + '</small>' : "";
+  const when = (visit.encounterStart || visit.date || "").slice(0, 10);
+  const known = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(when) && Number.isFinite(Date.parse(when));
+  const dateLabel = known ? new Intl.DateTimeFormat("en-US", {
+    year: "numeric", ...(when.length >= 7 && { month: "short" }),
+    ...(when.length === 10 && { day: "numeric" }), timeZone: "UTC",
+  }).format(new Date(when)) : "";
+  const date = known ? '<time class="visitdate" datetime="' + when + '">' + dateLabel + '</time>' :
+    '<span class="visitdate missing">Visit date unavailable</span>';
+  return '<details class="sourcevisit"><summary><span class="visittitle">' +
+    date + '<strong>' + esc(visit.title) + '</strong>' + status +
+    '</span><small class="visitmeta">' + esc(metadata) + '</small><span class="visitreason">' + esc(issues) +
+    '</span></summary><div class="visitdetails">' + groupedVisitRecords(records, visit) + "</div></details>";
+}
+function sourceCoverage(coverage = {}) {
+  const searches = Object.entries(coverage);
+  if (!searches.length) return "";
+  const incomplete = searches.filter(([, result]) => result.includes("incomplete"));
+  const notice = incomplete.length === 1 && incomplete[0][0] === "MedicationRequest"
+    ? "Medication orders couldn’t be fully imported"
+    : "Some records couldn’t be imported";
+  return '<details class="sourcecoverage"><summary>Import details' +
+    (incomplete.length ? ' <span>' + notice + '</span>' : '') +
+    "</summary>" + searches.map(([name, result]) =>
+      "<small>" + esc(name) + " · " + esc(result) + "</small>"
+    ).join("") + "</details>";
 }
 function options(items, val = "") {
   return items.map((n) =>
@@ -454,6 +582,7 @@ function record(id) {
     n.title,
     '<div class="tags">' + tag(n) + '</div><p class="meta">' + esc(n.author) + " · " + fmt(n.date, true) +
       " · " + esc(sourceName(n)) + '</p><div class="inset"><p>' + esc(n.text) + "</p></div>" +
+      (orderDetails(n) ? '<p class="meta">' + esc(orderDetails(n)) + '</p>' : "") +
       (n.outcome ? "<p>Outcome · " + esc(n.outcome) + "</p>" : "") +
       (n.feedback ? "<p>Private feedback · " + esc(n.feedback) + "</p>" : "") +
       (n.kind === "scan"
@@ -534,8 +663,7 @@ function focus(id) {
   s.selected = id;
   s.edge = s.anchor = null;
   resetCamera();
-  s.page = "Health map";
-  draw();
+  go("Health map");
   if (branches.has(id)) frameProblem();
 }
 async function act(a, v) {
@@ -549,6 +677,10 @@ async function act(a, v) {
     return;
   }
   if (a === "page") return go(v);
+  if (a === "sourceRecords") {
+    s.timeline = { ...defaultTimelineFilters, source: v };
+    return go("Timeline");
+  }
   if (a === "menu") {
     const open = document.body.classList.toggle("drawer");
     const toggle = document.querySelector(".mobilebar [data-act=menu]");
@@ -595,6 +727,14 @@ async function act(a, v) {
     return;
   }
   if (a === "locate" || a === "focus") {
+    if (a === "locate") {
+      const date = node(v)?.date;
+      if (s.year && (!date || Number(date.slice(0, 4)) > s.year)) {
+        s.year = null;
+        sessionStorage.removeItem(yearStorageKey());
+      }
+      s.period = 0;
+    }
     dialog.close();
     focus(v);
     return;
@@ -720,7 +860,10 @@ async function act(a, v) {
     resetCamera();
     s.problemIds = s.singleRecord = null;
     s.system = "";
-    s.page = "Record sources";
+    s.timeline = { ...defaultTimelineFilters };
+    s.page = null;
+    s.recordSource = "";
+    if (new URLSearchParams(location.search).has("source")) history.replaceState(null, "", "/");
     return reload();
   }
   if (a === "connect") {
@@ -1024,7 +1167,14 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "mapyear") return scrubYear(e.target);
   if (e.target.id === "search") {
     s.search = e.target.value;
-    document.querySelector("#results").innerHTML = rows(s.page === "My journal");
+    document.querySelector("#results").innerHTML = journalRows();
+  }
+  const filter = e.target.dataset.timelineFilter;
+  if (filter) {
+    s.timeline[filter] = e.target.value;
+    const result = timelineResults(records());
+    document.querySelector("#timeline-count").textContent = result.summary;
+    document.querySelector("#results").innerHTML = result.html;
   }
   if (e.target.name === "kind") document.querySelector("#notefields").hidden = e.target.value === "problem";
 });
@@ -1265,11 +1415,17 @@ matchMedia("(max-width: 700px)").addEventListener("change", (e) => {
   if (db && s.page === "Health map") draw();
 });
 try {
-  await reload();
   const q = new URLSearchParams(location.search);
+  const source = ["epic", "athena"].find(key => key === q.get("source"));
+  if (source) {
+    s.page = "Record sources";
+    s.recordSource = source;
+  }
+  await reload();
   if(q.has("wrapped")) await act("page","Wrapped");
   if (q.has("import")) {
     const key = q.get("import"), p = await api("preview?key=" + encodeURIComponent(key));
+    go("Record sources", p.source);
     modal(
       "Confirm the patient",
       form(
@@ -1283,7 +1439,7 @@ try {
     );
   }
   if (q.has("syncError")) note(q.get("syncError"));
-  if (q.size) history.replaceState(null, "", "/");
+  if (q.size) history.replaceState(null, "", source ? "/?source=" + source : "/");
 } catch (e) {
   root.textContent = e.message;
 }

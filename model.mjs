@@ -58,8 +58,17 @@ export const rtypes = {
   Condition: "condition",
   DiagnosticReport: "test",
   DocumentReference: "document",
+  ServiceRequest: "request",
 };
 const coded = (c) => c?.text || c?.coding?.[0]?.display || c?.coding?.[0]?.code;
+export function reportType(raw) {
+  if (raw?.resourceType !== "DiagnosticReport") return;
+  const categories = (raw.category || []).flatMap(group => [group.text,
+    ...(group.coding || []).flatMap(c => [c.code, c.display]),
+  ]);
+  return raw.imagingStudy?.length || categories.some(value => /^(rad|radiology|imaging|echo|echocardiography)$/i.test(value))
+    ? "imaging" : "report";
+}
 function resolution(r) {
   if (r?.resourceType !== "Condition" ||
       !r.clinicalStatus?.coding?.some(c => c.code === "resolved" &&

@@ -57,34 +57,19 @@ export async function begin(key, session, redirect) {
     token = secure(conf.token_endpoint).href,
     verifier = nonce();
   const oidNonce = nonce();
-  const state = remember(states, {
-    key,
-    session,
-    redirect,
-    client,
-    issuer,
-    token,
-    verifier,
-    oidNonce,
-    sandbox,
-    jwks: conf.jwks_uri,
-    oidIssuer: conf.issuer,
-  });
+  const defaultReads = ["Patient", "Binary", ...Object.keys(rtypes).filter((type) => type !== "ServiceRequest")];
   const scopes = (process.env[key.toUpperCase() + "_SCOPES"] ||
-    [
-      "launch/patient",
-      "patient/Patient.read",
-      "patient/Binary.read",
-      ...Object.keys(rtypes).map((t) => "patient/" + t + ".read"),
-    ].join(" ")).split(/\s+/);
+    ["launch/patient", ...defaultReads.map((type) => `patient/${type}.read`)].join(" ")).trim().split(/\s+/);
+  const supportedReads = new Set([...defaultReads, "ServiceRequest"]);
+  const patientRead = (scope) => /^patient\/([A-Za-z]+)\.(read|r|rs)$/.exec(scope)?.[1];
   if (key === "athena" && !scopes.includes("openid")) scopes.push("openid");
-  if (
-    scopes.some((s) =>
-      s !== "launch/patient" && !(key === "athena" && s === "openid") &&
-      !/^patient\/(Patient|Binary|DocumentReference|Encounter|Observation|Condition|MedicationRequest|DiagnosticReport)\.(read|r|rs)$/
-        .test(s)
-    )
-  ) throw Error("Only patient read scopes are supported.");
+  if (scopes.some((scope) => scope !== "launch/patient" && !(key === "athena" && scope === "openid") &&
+    !supportedReads.has(patientRead(scope)))) throw Error("Only patient read scopes are supported.");
+  const serviceRequests = scopes.some((scope) => patientRead(scope) === "ServiceRequest");
+  const state = remember(states, {
+    key, session, redirect, client, issuer, token, verifier, oidNonce, sandbox, serviceRequests,
+    jwks: conf.jwks_uri, oidIssuer: conf.issuer,
+  });
   if (key === "athena") auth.searchParams.set("nonce", oidNonce);
   for (
     const [k, v] of Object.entries({
@@ -100,14 +85,40 @@ export async function begin(key, session, redirect) {
   ) auth.searchParams.set(k, v);
   return auth.href;
 }
-function localRef(reference, issuer) {
+export function localRef(reference, issuer) {
   if (!reference) return "";
-  const url = new URL(reference, issuer + "/");
+  const url = URL.parse(reference, issuer + "/");
+  if (!url) return "";
   const bases = issuer === vendors.athena.issuer
     ? [issuer, "https://api.platform.athenahealth.com/fhir/r4"]
     : [issuer];
   const base = bases.find((b) => url.href.startsWith(b + "/"));
   return base ? url.href.slice(base.length + 1) : "";
+}
+export function resourceReference(reference, issuer, type) {
+  const ref = localRef(reference, issuer).replace(/\/_history\/[A-Za-z0-9.-]{1,64}$/, "");
+  const [resourceType, id, extra] = ref.split("/");
+  return resourceType === type && extra === undefined && /^[A-Za-z0-9.-]{1,64}$/.test(id || "") ? ref : "";
+}
+function typedReferences(refs, issuer, type) {
+  const matches = new Map();
+  for (const item of refs) {
+    const reference = resourceReference(item?.reference, issuer, type);
+    if (!reference) continue;
+    const display = typeof item.display === "string" ? item.display : "";
+    if (!matches.has(reference) || display) matches.set(reference, { reference, display });
+  }
+  return [...matches.values()];
+}
+export function encounterReferences(resource, issuer) {
+  const refs = resource?.resourceType === "DocumentReference" ? resource.context?.encounter || [] : [];
+  return typedReferences([...refs, resource?.encounter], issuer, "Encounter");
+}
+export function serviceRequestReferences(resource, issuer) {
+  const type = resource?.resourceType;
+  const refs = type === "DocumentReference" ? resource.context?.related || [] :
+    ["DiagnosticReport", "Observation", "Encounter"].includes(type) ? resource.basedOn || [] : [];
+  return typedReferences(refs, issuer, "ServiceRequest");
 }
 async function readAttachments(r, issuer, headers, budget) {
   const attachments = [];
@@ -220,7 +231,9 @@ export async function receive(query, session) {
       DiagnosticReport: ["LAB", "RAD"],
     }
     : {};
-  const searches = Object.keys(rtypes).flatMap((type) =>
+  const searchTypes = Object.keys(rtypes).filter((type) => type !== "ServiceRequest" || s.serviceRequests);
+  if (!s.serviceRequests) coverage.ServiceRequest = "0 retrieved · incomplete (order and referral access not configured)";
+  const searches = searchTypes.flatMap((type) =>
     (categories[type] || [""]).map((category) => ({ type, category }))
   );
   for (const { type: t, category } of searches) {
@@ -241,33 +254,16 @@ export async function receive(query, session) {
         for (const entry of bundle.entry || []) {
           const r = entry.resource;
           if (!r || r.resourceType !== t) continue;
-          if (localRef(r.subject?.reference, s.issuer) !== "Patient/" + pid) continue;
+          if (resourceReference(r.subject?.reference, s.issuer, "Patient") !== "Patient/" + pid) continue;
           const n = normalize(r, s.key, prefix);
           if (!n) continue;
           if (t === "DocumentReference") {
             n.attachments = await readAttachments(r, s.issuer, headers, budget);
             const plain = n.attachments.find((a) => a.available && a.contentType.startsWith("text/plain"));
             if (plain) n.text = Buffer.from(plain.data, "base64").toString("utf8");
-            for (const enc of r.context?.encounter || []) {
-              if (enc.reference) {
-                links.push(
-                  edge(n.id, prefix + "/" + localRef(enc.reference, s.issuer), "recorded at", n.id),
-                );
-              }
-            }
           }
           records.set(n.id, n);
           count++;
-          if (r.encounter?.reference) {
-            links.push(
-              edge(
-                n.id,
-                prefix + "/" + localRef(r.encounter.reference, s.issuer),
-                "recorded at",
-                n.id,
-              ),
-            );
-          }
         }
         const href = bundle.link?.find((l) => l.relation === "next")?.url;
         url = href ? new URL(href, url).href : null;
@@ -275,6 +271,50 @@ export async function receive(query, session) {
       coverage[label] = count + " retrieved";
     } catch (e) {
       coverage[label] = count + " retrieved · incomplete (" + (e.status || "read error") + ")";
+    }
+  }
+  const stillMissing = (readRefs) => new Set([...records.values()]
+    .flatMap((n) => readRefs(n.raw, s.issuer).map(({ reference }) => reference))
+    .filter((reference) => !records.has(prefix + "/" + reference)));
+  const lookups = [
+    { type: "Encounter", label: "Referenced visits", readRefs: encounterReferences, tried: new Map() },
+  ];
+  if (s.serviceRequests) lookups.push({
+    type: "ServiceRequest", label: "Referenced orders and referrals", readRefs: serviceRequestReferences, tried: new Map(),
+  });
+  async function recover(lookup) {
+    const references = [...stillMissing(lookup.readRefs)].filter((reference) => !lookup.tried.has(reference))
+      .slice(0, 10 - lookup.tried.size);
+    if (!references.length) return false;
+    const outcomes = await Promise.allSettled(references.map(async (reference) => {
+      const r = await request(s.issuer + "/" + reference, { headers });
+      if (r.resourceType !== lookup.type || lookup.type + "/" + r.id !== reference ||
+          resourceReference(r.subject?.reference, s.issuer, "Patient") !== "Patient/" + pid) {
+        throw Error("Referenced resource context mismatch");
+      }
+      const n = normalize(r, s.key, prefix);
+      records.set(n.id, n);
+    }));
+    outcomes.forEach((outcome, index) => lookup.tried.set(references[index],
+      outcome.status === "rejected" ? outcome.reason.status || "read error" : null));
+    return true;
+  }
+  // An order may point to an encounter, and a follow-up encounter may point back to an order.
+  while ((await Promise.all(lookups.map(recover))).some(Boolean)) { /* Each type is capped at 10 reads. */ }
+  for (const lookup of lookups) {
+    if (!lookup.tried.size) continue;
+    const missing = stillMissing(lookup.readRefs);
+    const failed = [...lookup.tried.values()].filter(Boolean);
+    const statuses = [...new Set(failed)];
+    const remaining = [...missing].filter((reference) => !lookup.tried.has(reference)).length;
+    if (remaining) statuses.push("lookup limit reached");
+    const recovered = lookup.tried.size - failed.length;
+    coverage[lookup.label] = recovered + " of " + (lookup.tried.size + remaining) + " retrieved" +
+      (statuses.length ? " · incomplete (" + statuses.join(", ") + ")" : "");
+  }
+  for (const n of records.values()) {
+    for (const { reference } of encounterReferences(n.raw, s.issuer)) {
+      links.push(edge(n.id, prefix + "/" + reference, "recorded at", n.id));
     }
   }
   const key = remember(previews, {

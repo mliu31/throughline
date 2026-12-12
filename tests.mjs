@@ -7,10 +7,67 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import net from "node:net";
 import { once } from "node:events";
-import { edge, generateBrief, ids, includeBodyAreas, loadWorkspace, related, seed } from "./model.mjs";
+import { edge, generateBrief, ids, includeBodyAreas, loadWorkspace, related, reportType, seed } from "./model.mjs";
 import { filteredMap, focusBranch, inCareWindow, problemBranches, renderMap } from "./public/map.js";
-import { resolvedAt, snapshot } from "./public/history.js";
+import { resolvedAt, snapshot, sourceVisits } from "./public/history.js";
 import * as smart from "./smart.mjs";
+
+test("visit history follows source links and keeps same-day visits separate", () => {
+  const record = (id, kind, source = "epic") => ({ id, kind, source, date: "2026-05-14" });
+  const a = record("first", "visit"), b = record("second", "visit"),
+    bp = record("blood-pressure", "test"), note = record("note", "document"),
+    unlinked = record("same-day-result", "test"), foreign = record("other-source", "test", "athena");
+  const report = { ...record("report", "report"), encounterReferences: [{ id: "missing", display: "Hospital Encounter" }] };
+  const db = {
+    nodes: [a, b, bp, note, unlinked, foreign, report],
+    edges: [edge(bp.id, b.id, "recorded at", bp.id), edge(note.id, a.id, "recorded at", note.id),
+      edge(note.id, b.id, "recorded at", note.id), edge(note.id, b.id, "measured at", note.id),
+      edge(unlinked.id, a.id, "my related record", unlinked.id), edge(foreign.id, a.id, "recorded at", foreign.id)],
+  };
+  assert.deepEqual(sourceVisits(db, "epic"), {
+    visits: [{ visit: a, records: [note] }, { visit: b, records: [bp, note] }],
+    referenced: [{ display: "Hospital Encounter", records: [report] }],
+    unlinked: [unlinked],
+  });
+});
+
+test("both source histories carry linked orders and later results into the visit that referenced the order", () => {
+  for (const source of ["epic", "athena"]) {
+    const record = (id, kind, date, extra = {}) => ({ id, title: id, source, kind, date, ...extra });
+    const first = record("ordering", "visit", "2026-05-14", { encounterStart: "2026-05-14T08:00:00Z" });
+    const second = record("discussion", "visit", "2026-05-14", { encounterStart: "2026-05-14T09:00:00Z" });
+    const later = record("follow-up", "visit", "2026-06-14", { requestReferences: ["order"] });
+    const order = record("order", "request", "2026-05-14", { resourceType: "ServiceRequest" });
+    const note = record("note", "document", "2026-05-14", {
+      encounterReferences: [{ id: second.id }], requestReferences: [order.id],
+    });
+    const result = record("result", "test", "2026-06-14", {
+      encounterReferences: [{ id: later.id }], requestReferences: [order.id],
+    });
+    const unrelated = record("other", "test", "2026-06-14");
+    const db = {
+      nodes: [first, second, later, order, note, result, unrelated],
+      edges: [edge(order.id, first.id, "recorded at", order.id)],
+    };
+    const { visits, unlinked } = sourceVisits(db, source);
+    assert.deepEqual(visits.map(({ visit }) => visit.id), [later.id, second.id, first.id]);
+    assert.deepEqual(visits[0].records, [result]);
+    assert.deepEqual(visits[1].records, [{ ...later, viaRequest: order.title },
+      { ...result, viaRequest: order.title }, note, { ...order, viaNote: note.title }]);
+    assert.deepEqual(visits[2].records, [{ ...later, viaRequest: order.title }, { ...result, viaRequest: order.title }, order]);
+    assert.deepEqual(unlinked, [unrelated]);
+    db.edges = [];
+    assert.deepEqual(sourceVisits(db, source).unlinked, [unrelated]);
+  }
+});
+
+test("only diagnostic reports with imaging evidence are shown as imaging reports", () => {
+  const report = (code) => ({ resourceType: "DiagnosticReport", category: [{ coding: [{ code }] }] });
+  assert.equal(reportType(report("RAD")), "imaging");
+  assert.equal(reportType(report("Echo")), "imaging");
+  assert.equal(reportType(report("LAB")), "report");
+  assert.equal(reportType({ ...report("RAD"), resourceType: "Observation" }), undefined);
+});
 
 test("both graph perspectives point to the same original evidence", () => {
   const db = seed(),
@@ -138,12 +195,16 @@ for (const provider of ["epic", "athena"]) {
   test(provider + " mocked SMART grant, patient boundary, attachments, idempotent reimport", async (t) => {
     const envKey = provider.toUpperCase() + "_CLIENT_ID", old = process.env[envKey];
     process.env[envKey] = "unit-test";
+    const scopeKey = provider.toUpperCase() + "_SCOPES", oldScopes = process.env[scopeKey];
+    process.env[scopeKey] = "launch/patient patient/Patient.read patient/ServiceRequest.read";
     const orig = globalThis.fetch;
     t.after(() => {
       globalThis.fetch = orig;
       if (old === undefined) {
         delete process.env[envKey];
       } else process.env[envKey] = old;
+      if (oldScopes === undefined) delete process.env[scopeKey];
+      else process.env[scopeKey] = oldScopes;
     });
     const issuer = smart.configuration(provider).issuer,
       identity = "https://auth.example",
@@ -192,6 +253,19 @@ for (const provider of ["epic", "athena"]) {
       if (u.pathname.endsWith("/Binary/doc")) {
         return new Response("Clinical assessment excerpt.", { headers: { "content-type": "text/plain" } });
       }
+      if (provider === "epic" && u.pathname.endsWith("/Encounter/referenced")) {
+        return json({ resourceType: "Encounter", id: "referenced", subject: { reference: "Patient/" + pid } });
+      }
+      if (provider === "epic" && u.pathname.endsWith("/Encounter/foreign")) {
+        return json({ resourceType: "Encounter", id: "foreign", subject: { reference: "Patient/other" } });
+      }
+      if (u.pathname.endsWith("/ServiceRequest/referral")) {
+        return json({ resourceType: "ServiceRequest", id: "referral", subject: { reference: "Patient/" + pid },
+          encounter: { reference: "Encounter/order-visit" }, code: { text: "Physical therapy referral" } });
+      }
+      if (u.pathname.endsWith("/Encounter/order-visit")) {
+        return json({ resourceType: "Encounter", id: "order-visit", subject: { reference: "Patient/" + pid } });
+      }
       assert.equal(u.searchParams.get("patient"), pid);
       const t = u.pathname.split("/").pop(), subject = { reference: "Patient/" + pid };
       if (t === "Condition") {
@@ -215,6 +289,18 @@ for (const provider of ["epic", "athena"]) {
       const r = t === "DocumentReference"
         ? doc
         : { id: t === "Encounter" ? "visit" : "item", resourceType: t, subject };
+      if (t === "MedicationRequest") r.encounter = { reference: "Encounter/visit" };
+      if (provider === "epic" && ["DiagnosticReport", "Observation"].includes(t)) r.encounter = { reference: "Encounter/referenced" };
+      if (t === "ServiceRequest") {
+        r.encounter = { reference: "Encounter/visit" };
+        r.code = { text: "Imaging request" };
+      }
+      if (t === "DocumentReference") {
+        if (provider === "epic") r.context.encounter.push({ reference: "Encounter/foreign" });
+        r.context.related = [{ reference: `${issuer}/ServiceRequest/referral/_history/3` },
+          { reference: "https://other.example/ServiceRequest/referral" }];
+      }
+      if (t === "DiagnosticReport") r.basedOn = [{ reference: "ServiceRequest/item" }];
       return json({
         resourceType: "Bundle",
         entry: [{ resource: r }, {
@@ -245,7 +331,20 @@ for (const provider of ["epic", "athena"]) {
     assert.equal(db.nodes.filter((n) => n.kind === "document").length, 1);
     assert.equal(db.nodes.find((n) => n.kind === "document").text, "Clinical assessment excerpt.");
     assert.ok(db.edges.some((e) => e.label === "recorded at"));
+    assert.ok(sourceVisits(db, provider).visits.find(({ visit }) => visit.id.endsWith("/visit")).records.some((n) => n.kind === "treatment"));
     assert.ok(!db.nodes.some((n) => n.id.endsWith("/wrong")));
+    assert.equal(db.sources[provider].coverage["Referenced orders and referrals"], "1 of 1 retrieved");
+    assert.equal(reads.filter(url => url.endsWith("/ServiceRequest/referral")).length, 2);
+    assert.equal(reads.filter(url => url.includes("/ServiceRequest?patient=")).length, 2);
+    assert.ok(db.edges.some(e => e.from.endsWith("/ServiceRequest/referral") && e.to.endsWith("/Encounter/order-visit")));
+    assert.ok(db.nodes.some(n => n.kind === "request" && n.id.endsWith("/ServiceRequest/item")));
+    if (provider === "epic") {
+      assert.equal(reads.filter(url => url.endsWith("/Encounter/referenced")).length, 2);
+      assert.match(db.sources.epic.coverage["Referenced visits"], /^2 of 3 retrieved · incomplete/);
+      const recovered = sourceVisits(db, provider).visits.find(({ visit }) => visit.id.endsWith("/referenced"));
+      assert.equal(recovered.records.filter(n => n.raw?.encounter?.reference === "Encounter/referenced").length, 2);
+      assert.ok(!db.nodes.some((n) => n.id.endsWith("/foreign")));
+    }
     if (provider === "athena" && !smart.configuration(provider).sandbox) {
       foreign = true;
       const n = reads.length;
