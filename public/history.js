@@ -79,6 +79,15 @@ function visitTime(visit) {
   return Number.isFinite(time) ? time : -Infinity;
 }
 
+export function recordSourceOrder(histories) {
+  const upcoming = new Set(["planned", "cancelled", "entered-in-error"]);
+  const latest = history => history.visits.reduce((time, { visit }) => upcoming.has(visit.encounterStatus)
+    ? time : Math.max(time, visitTime(visit)), -Infinity);
+  return histories.map(history => ({ history, latest: latest(history) }))
+    .sort((a, b) => b.latest - a.latest || a.history.source.name.localeCompare(b.history.source.name))
+    .map(({ history }) => history);
+}
+
 export function recordGroups(entries, sort) {
   const newest = entries.map(entry => {
     const { visit, records, source } = entry;
@@ -91,8 +100,7 @@ export function recordGroups(entries, sort) {
   if (sort === "date") return [["", newest]];
   const groups = new Map();
   for (const entry of newest) {
-    const label = sort === "system" ? entry.system :
-      sort === "specialty" ? entry.specialty || entry.visit.department : entry.clinicians[0];
+    const label = sort === "specialty" ? entry.specialty || entry.visit.department : entry.clinicians[0];
     if (!groups.has(label || "")) groups.set(label || "", []);
     groups.get(label || "").push(entry);
   }
@@ -165,7 +173,7 @@ export function sourceVisits(db, source) {
       visit: byId.get(id),
       records: [...children.values()].sort((a, b) => (b.date || "").localeCompare(a.date || "")),
     })),
-    referenced: [...referenced.values()].map(({ display, records }) => ({ display, records: [...records.values()] })),
+    referenced: [...referenced].map(([id, { display, records }]) => ({ id, display, records: [...records.values()] })),
     unlinked: records.filter(n => n.kind !== "visit" && !linked.has(n.id)),
   };
 }

@@ -15,7 +15,7 @@ Open [the private workspace](http://localhost:5173). Run `npm.cmd test` for the 
 
 The initial workspace is synthetic. Select the profile at the bottom of the sidebar to switch between the sample and a separate personal workspace. The site names in the sample identify the integration targets. The clinicians, visits, results, and statements are invented.
 
-The personal workspace starts with [Epic records by visit](http://localhost:5173/?source=epic), newest first. [athenahealth records by visit](http://localhost:5173/?source=athena) uses the same layout. Confirming an import saves the returned FHIR resources and available document attachments in the active profile under `ASTER_DATA`. Both pages read that local copy. Records with a source encounter reference appear under that visit. A later result can also appear under the ordering visit when the result references an imported order. Records without a supported visit link stay available separately.
+The personal workspace starts with [Records](http://localhost:5173/?source=all). Health systems with dated visits appear newest first, based on the latest visit at each system. Each system's visits appear newest first by default. Confirming an import saves the returned FHIR resources and available document attachments in the active profile under `ASTER_DATA`. The view reads that local copy. Records with an encounter reference appear under that visit, even when the source withholds the visit details. A later result can also appear under the ordering visit when the result references an imported order. Records without a supported visit link stay available under **Unlinked records**.
 
 ## Try the case
 

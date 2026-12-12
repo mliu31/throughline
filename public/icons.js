@@ -25,7 +25,7 @@ const paths = {
   arrow: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
   external: '<path d="M7 17 18 6M7 6h11v11"/>',
   down: '<path d="m7 10 5 5 5-5"/>',
-  refresh: '<path d="M20 7v5h-5M4 17v-5h5M5.5 8a7.5 7.5 0 0 1 12-3L20 8M4 16l2.5 3a7.5 7.5 0 0 0 12-3"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.35 6.65M20 4v7h-7"/>',
   next: '<path d="m9 6 6 6-6 6"/>',
   search: '<circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',

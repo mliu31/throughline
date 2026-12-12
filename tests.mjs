@@ -9,7 +9,7 @@ import net from "node:net";
 import { once } from "node:events";
 import { edge, generateBrief, ids, includeBodyAreas, loadWorkspace, related, reportType, seed } from "./model.mjs";
 import { filteredMap, focusBranch, inCareWindow, problemBranches, renderMap } from "./public/map.js";
-import { recordGroups, resolvedAt, snapshot, sourceVisits } from "./public/history.js";
+import { recordGroups, recordSourceOrder, resolvedAt, snapshot, sourceVisits } from "./public/history.js";
 import * as smart from "./smart.mjs";
 
 test("visit history follows source links and keeps same-day visits separate", () => {
@@ -18,15 +18,17 @@ test("visit history follows source links and keeps same-day visits separate", ()
     bp = record("blood-pressure", "test"), note = record("note", "document"),
     unlinked = record("same-day-result", "test"), foreign = record("other-source", "test", "athena");
   const report = { ...record("report", "report"), encounterReferences: [{ id: "missing", display: "Hospital Encounter" }] };
+  const otherReport = { ...record("other-report", "report"), encounterReferences: [{ id: "different", display: "Hospital Encounter" }] };
   const db = {
-    nodes: [a, b, bp, note, unlinked, foreign, report],
+    nodes: [a, b, bp, note, unlinked, foreign, report, otherReport],
     edges: [edge(bp.id, b.id, "recorded at", bp.id), edge(note.id, a.id, "recorded at", note.id),
       edge(note.id, b.id, "recorded at", note.id), edge(note.id, b.id, "measured at", note.id),
       edge(unlinked.id, a.id, "my related record", unlinked.id), edge(foreign.id, a.id, "recorded at", foreign.id)],
   };
   assert.deepEqual(sourceVisits(db, "epic"), {
     visits: [{ visit: a, records: [note] }, { visit: b, records: [bp, note] }],
-    referenced: [{ display: "Hospital Encounter", records: [report] }],
+    referenced: [{ id: "missing", display: "Hospital Encounter", records: [report] },
+      { id: "different", display: "Hospital Encounter", records: [otherReport] }],
     unlinked: [unlinked],
   });
 });
@@ -80,10 +82,18 @@ test("record sorting keeps encounter dates, practice settings, departments and c
   ];
   const group = sort => recordGroups(entries, sort).map(([label, visits]) => [label, visits.map(({ visit }) => visit.id)]);
   assert.deepEqual(group("date"), [["", ["second", "first", "undated"]]]);
-  assert.deepEqual(group("system"), [["Epic", ["first", "undated"]], ["Hospital", ["second"]]]);
+  assert.equal(recordGroups(entries, "date")[0][1][0].system, "Hospital");
   assert.deepEqual(group("specialty"), [["Cardiology", ["second"]], ["Imaging suite", ["first"]], ["", ["undated"]]]);
   assert.deepEqual(group("clinician"), [["Dr. Ellis", ["second"]], ["", ["first", "undated"]]]);
   assert.equal(recordGroups(entries, "date")[0][1][1].specialty, "");
+});
+
+test("source sections follow the latest visit instead of an import or future appointment date", () => {
+  const wrap = (name, dates, lastSync) => ({ source: { name, lastSync }, visits: dates.map(([date, encounterStatus]) => ({ visit: { date, encounterStatus } })) });
+  const oldSource = wrap("Previous city", [["2027-04-03", "planned"], ["2024-04-03", "finished"]], "2026-12-12");
+  const recentSource = wrap("Current city", [["2026-06-02", "finished"]], "2026-06-03");
+  const emptySource = wrap("No visits", [], "2026-12-12");
+  assert.deepEqual(recordSourceOrder([emptySource, oldSource, recentSource]), [recentSource, oldSource, emptySource]);
 });
 
 test("both graph perspectives point to the same original evidence", () => {
