@@ -1,17 +1,16 @@
 import { openWrapped } from "./wrapped.js";
-import { esc, icon, kinds } from "./icons.js";
+import { gatherScreens } from "./gather.js";
+import { recordScreen } from "./record.js";
+import { paperScreen } from "./paper.js";
+import { requestScreens } from "./requests.js";
+import { arrivalTag, esc, icon, kinds, recordTags } from "./icons.js";
 import { enableDragging, filteredMap, focusBranch, inCareWindow, isExploratory, problemBranches, renderMap } from "./map.js";
-import { canPlaceRecord, recordGroups, recordSourceOrder, related as linkedRecords, resolvedAt, snapshot, sourceVisits } from "./history.js";
+import { canPlaceRecord, noteSections, problemRecords, keptFromPatient, receivedFiles, recordSourceOrder, related as linkedRecords, recordSpan, resolvedAt, snapshot, sourceVisits, visitEntries, visitGroups, visitHighlights } from "./history.js";
 const root = document.querySelector("#root"), dialog = document.querySelector("#dialog");
-const defaultTimelineFilters = { search: "", source: "", kind: "" };
-const recordSorts = [
-  { id: "date", title: "Recent" },
-  { id: "specialty", title: "Specialty" }, { id: "clinician", title: "Clinician" },
-];
+const defaultTimelineFilters = { problem: "", search: "", source: "", kind: "", group: "" };
 const s = {
   page: null,
   recordSource: "",
-  recordSort: "date",
   editRecordLinks: false,
   view: "problems",
   focus: "dizzy",
@@ -39,11 +38,11 @@ const s = {
 };
 let db, graph, mapDb, mapIds, branches, mapFocus, stopDragging, brief, briefId, toastTimer;
 let cameraMotion = null;
-const openRecordPanels = new Set(), recordPanels = new Map();
+const openRecordPanels = new Set(), recordPanels = new Map(), fileText = new WeakMap();
 let draggedRecord = "", visitDropTarget = null;
 const node = (id) => db.nodes.find((n) => n.id === id),
   sourceName = (n) =>
-    db.sources[n.source]?.name || ({ journal: "Patient journal", paper: "Paper practice" }[n.source]) ||
+    db.sources[n.source]?.name || ({ journal: "Patient journal", paper: "Imported files", imaging: "Imported files" }[n.source]) ||
     "Atlas";
 const fmt = (date, year = false) =>
   date
@@ -69,7 +68,9 @@ const iconButton = (label, a, ico, val = "") =>
   '<button class="iconbtn" title="' + esc(label) + '" aria-label="' + esc(label) + '" data-act="' + a +
   '" data-val="' + esc(val) + '">' + icon(ico, 17) + "</button>";
 const tag = (n) => '<span class="tag ' + n.kind + '">' + icon(n.kind, 13) + esc(kinds[n.kind]) + "</span>";
+const disclosure = (label) => '<summary class="disclosure">' + icon("next", 14) + "<span>" + label + "</span></summary>";
 const boxicon = (kind, size = 19) => '<span class="boxicon ' + kind + '">' + icon(kind, size) + "</span>";
+const countLabel = (count, noun) => count + " " + noun + (count === 1 ? "" : "s");
 const problems = () => db.nodes.filter((n) => n.kind === "problem");
 const related = (id) => linkedRecords(db, id);
 const records = () => db.nodes.filter((n) => n.source).sort((a, b) =>
@@ -95,14 +96,14 @@ function note(msg) {
 }
 function modal(title, html) {
   dialog.innerHTML = '<div class="dialoghead"><h2>' + esc(title) + "</h2>" +
-    iconButton("Close", "close", "close") + "</div>" + html + '<p class="error" role="alert"></p>';
+    iconButton("Close", "close", "close") + "</div>" + html + (html.includes("formsubmit") ? "" : '<p class="error" role="alert"></p>');
   if (!dialog.open) dialog.showModal();
 }
 async function reload() {
   db = await api("state");
   if (!s.page) {
     s.page = db.demo ? "Health map" : "Records";
-    s.recordSource = db.demo ? "" : "epic";
+    s.recordSource = "";
   }
   if (!s.activeProblem) s.activeProblem = localStorage.getItem(problemStorageKey());
   const savedYear = Number(sessionStorage.getItem(yearStorageKey()));
@@ -125,13 +126,11 @@ function go(page, source = "") {
   if (page === "Records") showRecordSource(source);
 }
 function showRecordSource(source) {
-  const section = document.getElementById("records-" + source);
+  const section = document.getElementById("records-" + (["paper", "imaging"].includes(source) ? "files" : source));
   if (section && section !== document.querySelector(".records-source")) section.scrollIntoView();
 }
 function setRecordsUrl() {
-  const query = new URLSearchParams({ source: s.recordSource || "all" });
-  if (s.recordSort !== "date") query.set("sort", s.recordSort);
-  history.replaceState(null, "", `/?${query}`);
+  history.replaceState(null, "", "/?" + new URLSearchParams({ source: s.recordSource || "all" }));
 }
 function navItem(name) {
   const active = s.page === name;
@@ -139,7 +138,7 @@ function navItem(name) {
     name + '" title="' + name + '">' + icon(nav[name], 17) + name + '</button>';
 }
 function row(n, inVisit) {
-  const result = !n.reportType && ["test", "treatment"].includes(n.kind) && n.text !== n.title ? n.text : "";
+  const result = !n.reportType && ["test", "treatment", "background"].includes(n.kind) && n.text !== n.title ? n.text : "";
   const subtitle = inVisit === true ? orderDetails(n) || result || n.author : [sourceName(n), n.author].filter(Boolean).join(" · ");
   const relationship = n.placedByPatient ? "Placed by you · " + sourceName(n) :
     n.viaNote ? "Referenced in visit note: " + n.viaNote : n.viaRequest ? "Linked to order: " + n.viaRequest : "";
@@ -155,11 +154,11 @@ function visitRecordRow(record) {
     ' data-act="placeRecord" data-val="' + esc(record.id) + '" aria-label="Move ' + esc(record.title) +
     ' to a visit" title="Drag to a visit, or click to choose">' + icon("grip", 17) + '</button>' + contents + '</div>';
 }
-function orderDetails(record) {
+function orderDetails(record, withIntent = true) {
   if (record.resourceType !== "ServiceRequest") return "";
   const requestedFor = record.requestedFor?.slice(0, 10);
   const label = requestedFor?.length === 10 ? fmt(requestedFor, true) : requestedFor;
-  return [record.requestIntent, record.requestStatus, label && "Requested for " + label].filter(Boolean).join(" · ");
+  return [withIntent && record.requestIntent, record.requestStatus, label && "Requested for " + label].filter(Boolean).join(" · ");
 }
 function draw() {
   stopCamera();
@@ -174,14 +173,18 @@ function draw() {
     '<hr>' + navItem("Records") + '</nav><div class="asidebottom"><button class="profile" ' +
     'data-act="workspace" aria-label="' + esc(name) + ', ' + workspace + '"><span class="avatar">' + esc(initials) +
     "</span><span><b>" + esc(name) + "</b><small>" + workspace +
-    "</small></span>" + icon("down", 14) + '</button></div></aside><button class="navscrim" data-act="menu" tabindex="-1" aria-label="Close navigation"></button><div class="main"><header class="mobilebar"><div>' +
+    "</small></span>" + icon("down", 14) + '</button></div></aside><button class="navscrim" data-act="menu" tabindex="-1" aria-label="Close navigation"></button><div class="main">' + (db.demo ? "" : gatherUi.banner()) + '<header class="mobilebar"><div>' +
     '<button class="iconbtn" data-act="menu" aria-controls="sidebar" aria-expanded="' + document.body.classList.contains("drawer") +
     '" aria-label="Navigation">' + icon("menu", 20) + '</button><span class="mobilewordmark">throughline</span></div>' +
-    action(workspace, "workspace", "", "workspacelink") + '</header><main><div class="pageheading"><h1>' + esc(s.page) + "</h1>" +
-    (s.page === "Records" ? action("Sources", "manageRecords", "source") :
+    action(workspace, "workspace", "", "workspacelink") + '</header><main' + (s.page === "Health map" ? "" : ' class="reading"') + '><div class="pageheading"><h1>' + esc(s.page) + "</h1>" +
+    (s.page === "Records" ? recordActions() :
+      s.page === "Timeline" ? '<div class="pageactions">' +
+        action(s.editRecordLinks ? "Done" : "Edit links", "editRecordLinks", s.editRecordLinks ? "check" : "pen") +
+        action("Add entry", "entry", "plus", "btn primary") + '</div>' :
       action("Add entry", "entry", "plus", s.page === "Health map" ? "btn" : "btn primary")) +
     "</div>" + pageContent() + "</main></div>";
   bindMapDragging();
+  drawOutline();
 }
 function bindMapDragging() {
   const svg = root.querySelector("#canvas");
@@ -317,7 +320,7 @@ function pageContent() {
   if (s.page === "Visit briefs") {
     return '<section class="listcard"><h2>Your problems</h2>' + (problems().map((n) =>
       '<div class="listline">' + boxicon("problem") + "<div><b>" + esc(n.title) + "</b><small>" +
-      related(n.id).length + " linked source records</small></div>" +
+      countLabel(related(n.id).length, "linked source record") + "</small></div>" +
       action("Edit brief", "brief", "pen", "btn", n.id) + "</div>"
     ).join("") || "<p>Add a problem in your journal to prepare a brief.</p>") +
       '</section><section class="listcard"><h2>Shared links</h2>' + (db.shares.map((x) =>
@@ -355,30 +358,80 @@ function timelinePage() {
       a.title.localeCompare(b.title)
     )], s.timeline[key]) + "</select></label>";
   const result = timelineResults(entries);
-  return '<section class="listcard"><div class="timelinefilters">' +
-    '<label>Search records<input type="search" placeholder="Title, text, or clinician" data-timeline-filter="search" value="' +
-    esc(s.timeline.search) + '"></label>' + select("source", "Source", "All sources", sources) +
-    select("kind", "Record type", "All types", types) + '</div><p id="timeline-count" role="status">' +
-    result.summary + '</p><div id="results">' + result.html + "</div></section>";
+  const { mine, diagnoses } = timelineProblems();
+  const group = (label, items) => items.length ? '<optgroup label="' + label + '">' + options(items, s.timeline.problem) + '</optgroup>' : "";
+  return (s.editRecordLinks ? '<p class="record-edit-hint">Drag a record’s handle onto a visit, or click the handle to choose.</p>' : '') +
+    '<section class="records-source' + (s.editRecordLinks ? ' editing-records' : '') + '"><div class="timelinehead"><div class="timelinefilters">' +
+    '<label>Problem<select data-timeline-filter="problem"><option value="">All problems</option>' +
+    group("My problems", mine) + group("Diagnoses in my records", diagnoses) + '</select></label>' +
+    select("source", "Source", "All sources", sources) + select("kind", "Record type", "All types", types) +
+    '<label>Search<input type="search" placeholder="Title, text, or clinician" data-timeline-filter="search" value="' +
+    esc(s.timeline.search) + '"></label>' +
+    '<label class="timeline-by">Group by<select data-timeline-filter="group">' + options([
+      { id: "", title: "Nothing" }, { id: "clinician", title: "Clinician" }, { id: "specialty", title: "Specialty" },
+    ], s.timeline.group) + '</select></label></div><div class="timeline-summary"><p id="timeline-count" role="status">' +
+    esc(result.summary) + '</p><button type="button" class="textbtn" id="timeline-clear" data-act="clearTimeline"' +
+    (timelineChanged() ? "" : " hidden") + '>Clear</button></div></div><div id="results">' + result.html + "</div></section>";
+}
+const timelineChanged = () => Object.values(s.timeline).some(value => value.trim());
+function timelineProblems() {
+  const mine = problems().map(n => ({ id: n.id, title: n.title, problem: n.id }));
+  const known = new Set(mine.map(({ title }) => title.trim().toLowerCase())), diagnoses = [];
+  const named = db.nodes.flatMap(n => n.kind === "condition" ? n.title === "Condition" ? [] : [n.title] : n.kind === "visit" ? [...n.reasons || [], ...n.diagnoses || []] : []);
+  for (const title of named.sort((a, b) => a.localeCompare(b))) {
+    const key = title.trim().toLowerCase();
+    if (!key || known.has(key)) continue;
+    known.add(key);
+    diagnoses.push({ id: "=" + key, title });
+  }
+  return { mine: mine.sort((a, b) => a.title.localeCompare(b.title)), diagnoses };
 }
 function timelineResults(entries) {
-  const { source, kind, search } = s.timeline;
+  recordPanels.clear();
+  const { problem, group, source, kind, search } = s.timeline;
+  const { mine: myProblems, diagnoses } = timelineProblems();
+  const chosen = [...myProblems, ...diagnoses].find(({ id }) => id === problem);
+  const about = chosen && problemRecords(db, { id: chosen.problem, title: chosen.title });
   const query = search.trim().toLowerCase();
-  const matches = entries.filter((n) =>
-    (!source || n.source === source) && (!kind || n.kind === kind) &&
-    [n.title, n.text, n.author, sourceName(n)].join(" ").toLowerCase().includes(query)
-  );
+  const match = n => (!source || n.source === source) && (!kind || n.kind === kind) &&
+    [n.title, n.text, n.fullText?.text, n.author, ...n.clinicians || [], sourceName(n)].join(" ").toLowerCase().includes(query);
+  const all = visitEntries(recordHistories().flatMap(({ key, source, visits, referenced }) => [...visits,
+    ...referenced.map(({ id, display, records }) => ({ visit: { id, title: display || "Visit", source: key, kind: "visit", referenceOnly: true }, records })),
+  ].map(entry => ({ ...entry, source }))));
+  const inVisit = new Set(all.flatMap(({ visit, records }) => [visit.id, ...records.map(n => n.id)]));
+  const visits = all.filter(({ visit, records }) => [visit, ...records].some(match) &&
+    (!about || [visit, ...records].some(n => about.has(n.id))));
+  const others = entries.filter(n => !inVisit.has(n.id) && match(n) && (!about || about.has(n.id)));
+  const mine = others.filter(n => n.source === "journal"), loose = others.filter(n => n.source !== "journal");
+  const list = html => '<div class="sourcevisits">' + html + '</div>';
+  const heading = label => '<h3 class="timeline-group">' + esc(label) + '</h3>';
+  const day = ({ visit }) => (visit.encounterStart || visit.date || "").slice(0, 10);
+  const arranged = group
+    ? visitGroups(visits, group).map(([label, items]) => heading(label ||
+        (group === "specialty" ? "Specialty or department not listed" : "Clinician not listed")) + list(items.map(visitCard).join(""))).join("") +
+      (mine.length ? heading("My entries") + list(mine.map(entryCard).join("")) : "")
+    : list([...visits.map(entry => ({ day: day(entry), html: () => visitCard(entry) })), ...mine.map(n => ({ day: n.date || "", html: () => entryCard(n) }))]
+        .sort((a, b) => b.day.localeCompare(a.day)).map(item => item.html()).join(""));
+  const unlinked = loose.length ? recordPanel("unlinked", '<span>Not linked to a visit</span><small>' + loose.length +
+    '</small><span class="visit-chevron">' + icon("next", 16) + '</span>', () => groupedVisitRecords(loose, null), "unlinked-records") : "";
+  const found = visits.length + others.length;
   return {
-    summary: `${matches.length} ${matches.length === 1 ? "record" : "records"} · newest first`,
-    html: matches.map(row).join("") || (entries.length
-      ? "<p>No records match these filters.</p>"
-      : "<p>Your records will appear here after you connect a source or add an entry.</p>"),
+    summary: [countLabel(visits.length, "visit"), mine.length && mine.length + (mine.length === 1 ? " entry" : " entries") + " of mine",
+      chosen && "about " + chosen.title, "newest first" + (group ? " within each " + group : "")].filter(Boolean).join(" · "),
+    html: found ? arranged + unlinked : '<p class="records-empty">' + (entries.length ? "Nothing matches these filters."
+      : "Your visits will appear here after you connect a source or add an entry.") + "</p>",
   };
+}
+function entryCard(n) {
+  return '<button type="button" class="sourcevisit timeline-entry" data-act="record" data-val="' + esc(n.id) + '"><span class="visit-row">' +
+    visitDate(n.date) + '<span class="visit-copy"><span class="visittitle"><strong>' + esc(n.title) + '</strong>' + tag(n) + '</span>' +
+    (n.text && n.text !== n.title ? '<small class="visitmeta">' + esc(n.text) + '</small>' : "") + '</span><span></span>' +
+    '<span class="visit-chevron">' + icon("next", 16) + '</span></span></button>';
 }
 function connections(id) {
   const edges = graph.edges.filter((e) => e.from === id || e.to === id);
   if (!edges.length) return "";
-  return '<details class="connection-list"><summary>Connections (' + edges.length + ")</summary>" +
+  return '<details class="connection-list">' + disclosure("Connections (" + edges.length + ")") +
     edges.map((e) =>
       '<button data-edge="' + esc(e.id) + '"><small>' + esc(e.label) + "</small>" +
       esc(node(e.from === id ? e.to : e.from).title) + "</button>"
@@ -390,14 +443,14 @@ function details() {
     r = edge ? node(edge.evidence) : n;
   if (edge) {
     return '<section class="detail"><div class="detailtop">' + icon("link", 15) +
-      ' CONNECTION DETAILS</div><div class="detailbody"><h2 tabindex="-1">' + esc(edge.label) + "</h2><p>" +
+      'Connection details</div><div class="detailbody"><h2 tabindex="-1">' + esc(edge.label) + "</h2><p>" +
       esc(node(edge.from).title) + " → " + esc(node(edge.to).title) + '</p><div class="inset"><b>' +
       esc(r.author) + "</b><small>" + fmt(r.date, true) + " · " + esc(sourceName(r)) + "</small><p>" +
       esc(r.text) + "</p></div>" + (edge.enteredBy
         ? "<p>Link added by " + esc(edge.enteredBy) + " · " + esc(edge.annotation) + "</p>"
         : "") +
       action("Open source", "record", "external", "btn", r.id) + '</div><div class="detailfoot">' +
-      action("Back to selected node", "backnode", "arrow", "btn wide") + "</div></section>";
+      action("Back to selected node", "backnode", "back", "btn wide") + "</div></section>";
   }
   const hist = mapHistory(n.id),
     visibleHistory = s.tab === "History"
@@ -434,68 +487,412 @@ function details() {
 }
 function recordSources() {
   const sources = Object.entries(db.sources);
-  if (db.nodes.some(n => n.source === "journal" && n.kind === "visit")) sources.push(["journal", { name: "Patient-entered visits" }]);
-  if (db.nodes.some(n => n.source === "paper")) sources.push(["paper", { name: "Paper records" }]);
+  if (db.nodes.some(n => n.source === "journal" && n.kind === "visit")) sources.push(["journal", { name: "Added by me" }]);
+  if (db.nodes.some(n => n.source === "paper")) sources.push(["paper", { name: "Imported files" }]);
+  if (db.nodes.some(n => n.source === "imaging")) sources.push(["imaging", { name: "Imported files" }]);
   return sources;
 }
-function recordSync(key, source) {
-  if (!source.vendor) return "";
-  if (db.demo && source.lastSync) return '<span class="record-sync">Sample records</span>';
-  if (!source.lastSync) return '<button type="button" class="btn" data-act="connect" data-val="' + esc(key) +
-    '" aria-label="Connect ' + esc(source.name) + '">Connect</button>';
-  const date = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(source.lastSync));
-  return '<div class="record-sync">' + iconButton(`Refresh ${source.name}`, "connect", "refresh", key) +
-    '<div class="record-sync-status"><time datetime="' + esc(source.lastSync) + '">Imported ' + date + '</time>' +
-    (partialImport(source.coverage) ? action("Partial import", "recordImport", "", "record-import-link", key) : "") + '</div></div>';
+const syncDay = source => new Intl.DateTimeFormat("en-US", { dateStyle: "medium" }).format(new Date(source.lastSync));
+const refreshedDay = key => db.refreshedAt?.[key] ? syncDay({ lastSync: db.refreshedAt[key] }) : "";
+const lastRefreshed = () => Object.values(db.sources).filter(source => source.vendor && source.lastSync).sort((a, b) => b.lastSync.localeCompare(a.lastSync))[0];
+function recordActions() {
+  // The page is only as fresh as its stalest health system.
+  const oldest = Object.values(db.refreshedAt || {}).filter(Boolean).sort()[0];
+  return '<div class="recordactions">' + (db.demo ? '<small>Sample records</small>' : oldest ? '<small>Last refreshed ' + syncDay({ lastSync: oldest }) + '</small>' : "") +
+    '<div class="pageactions">' + action("Add data", "addData", "plus", "btn primary") + action("Refresh data", "gather", "refresh") + '</div></div>';
 }
 const recordHistories = () => recordSourceOrder(recordSources().map(([key, source]) => ({ key, source, ...sourceVisits(db, key) })));
+const fileLabels = {
+  Encounter: "Visits", DocumentReference: "Notes and documents", DiagnosticReport: "Reports", Observation: "Vital signs, labs and other observations",
+  Condition: "Conditions", MedicationRequest: "Medication orders", ServiceRequest: "Orders and referrals", Other: "Other files",
+  Procedure: "Procedures and surgeries", Immunization: "Vaccines", AllergyIntolerance: "Allergies", FamilyMemberHistory: "Family history",
+  MedicationDispense: "Pharmacy fills", CarePlan: "Care plans", Goal: "Goals", CareTeam: "Care team", Device: "Implants and devices",
+  QuestionnaireResponse: "Questionnaires", Appointment: "Appointments",
+};
+const searchLabels = {
+  "Condition · problem-list-item": "Problem list", "Condition · encounter-diagnosis": "Visit diagnoses", "Condition · medical-history": "Medical history",
+  "Condition · reason-for-visit": "Reasons for visit", "DiagnosticReport · LAB": "Lab reports", "DiagnosticReport · RAD": "Imaging",
+  "Observation · laboratory": "Lab values", "Observation · vital-signs": "Vital signs",
+  "Observation · imaging": "Imaging findings", "Observation · genomics": "Genetic findings", "Observation · social-history": "Social history",
+  "Observation · survey": "Assessments", "Observation · functional-mental-status": "Daily activities", "Observation · obstetrics-gynecology": "OB/GYN history",
+  "Observation · external-results": "Results from other hospitals", "Observation · external-vital-signs": "Vital signs from other hospitals",
+  "Condition · health-concern": "Health concerns", "Condition · infection": "Infections", "Condition · genomics": "Genetic conditions",
+  "Condition · external-problem-list-item": "Problems from other hospitals", "Condition · external-encounter-diagnosis": "Diagnoses from other hospitals",
+  "DiagnosticReport · LP29708-2": "Heart reports", "DiagnosticReport · LP7839-6": "Pathology reports",
+  "DiagnosticReport · external-diagnosticreport": "Reports from other hospitals",
+  "DocumentReference · type=11502-2": "Written lab reports", "DocumentReference · imaging-result": "Written imaging reports",
+  "DocumentReference · external-clinical-note": "Notes from other hospitals", "DocumentReference · document-information": "Scanned documents",
+  "DocumentReference · correspondence": "Letters",
+  "CarePlan · 38717003": "Long-term care plans", "CarePlan · 734163000": "Visit care plans", "CarePlan · 736271009": "Outpatient care plans",
+};
+// Epic's own names for the APIs behind each search. One without a name here covers several of them.
+const epicApis = {
+  Encounter: "Patient Chart", MedicationRequest: "Signed Medication Order", ServiceRequest: "Orders",
+  "Observation · vital-signs": "Vital Signs", "Observation · laboratory": "Labs", "Observation · genomics": "Genomics",
+  "Observation · social-history": "Social History", "Observation · survey": "Assessments",
+  "Observation · functional-mental-status": "Activities of Daily Living", "Observation · obstetrics-gynecology": "Obstetrics and Gynecology",
+  "Observation · external-results": "Outside Record Results", "Observation · external-vital-signs": "Outside Record Vital Signs",
+  "Condition · problem-list-item": "Problems", "Condition · encounter-diagnosis": "Encounter Diagnosis", "Condition · medical-history": "Medical History",
+  "Condition · reason-for-visit": "Reason for Visit", "Condition · health-concern": "Health Concerns", "Condition · infection": "Infection",
+  "Condition · genomics": "Genomics", "Condition · external-problem-list-item": "Outside Record Problems",
+  "Condition · external-encounter-diagnosis": "Outside Record Encounter Diagnosis",
+  "DiagnosticReport · LAB": "Results", "DiagnosticReport · RAD": "Results", "DiagnosticReport · LP29708-2": "Results",
+  "DiagnosticReport · LP7839-6": "Results", "DiagnosticReport · external-diagnosticreport": "Outside Record Results",
+  "DocumentReference · clinical-note": "Clinical Notes", "DocumentReference · type=11502-2": "Labs", "DocumentReference · imaging-result": "Radiology Results",
+  "DocumentReference · external-clinical-note": "Outside Record - Clinical Notes", "DocumentReference · document-information": "Document Information",
+  "DocumentReference · correspondence": "Correspondences",
+  "CarePlan · 38717003": "Longitudinal", "CarePlan · 736271009": "Outpatient",
+};
+const lookupLabels = {
+  "Referenced visits": "Visits other records mention", "Referenced results": "Results that reports mention",
+  "Referenced orders and referrals": "Orders other records mention",
+};
+function apiName(key, { name, type }) {
+  if (lookupLabels[name]) return type + ".Read";
+  const [, category] = name.split(" · "), epic = (db.sources[key]?.platform || key) === "epic" && epicApis[name];
+  return type + ".Search" + (epic ? " (" + epic + ")" : category ? " · " + category : "");
+}
+const searchLabel = name => lookupLabels[name] || searchLabels[name] || fileLabels[name.split(" · ")[0]] || name;
+const refusal = text => /\b403\b/.test(text) ? "Access denied by the source (403)." : /\b400\b/.test(text) ? "The source rejected the request (400)." :
+  (text.match(/incomplete \((.*)\)/)?.[1] || text).replace(/^./, letter => letter.toUpperCase()).replace(/\.?$/, ".");
+// What the patient added by hand, in one place: scans, then everything else.
+function importedFiles() {
+  const imaging = receivedFiles(db, "imaging"), paper = receivedFiles(db, "paper");
+  const part = (name, { calls }) => ({ name, type: "Other", result: "", reason: "", files: calls.flatMap(({ files }) => files), missing: calls.flatMap(({ missing }) => missing) });
+  return { total: imaging.total + paper.total, partial: new Map([...imaging.partial, ...paper.partial]), unshared: [], calls: [part("Imaging", imaging), part("Records", paper)] };
+}
 function recordsPage() {
   recordPanels.clear();
-  const sorts = recordSorts.map(({ id, title }) => '<button type="button" data-act="recordSort" data-val="' + id +
-    '" aria-pressed="' + (s.recordSort === id) + '">' + title + '</button>').join("");
-  return '<div class="records-hub' + (s.editRecordLinks ? ' editing-records' : '') + '"><div class="record-toolbar"><div class="record-sorts" role="group" aria-label="Sort visits">' +
-    sorts + '</div>' + action(s.editRecordLinks ? "Done" : "Edit links", "editRecordLinks", s.editRecordLinks ? "check" : "pen") + '</div>' +
-    (s.editRecordLinks ? '<p class="record-edit-hint">Drag a record’s handle onto a visit, or click the handle to choose.</p>' : '') +
-    '<div class="records-by-source">' + recordHistories().map(sourceSection).join("") + '</div></div>';
+  const sources = recordHistories().filter(({ key }) => !["journal", "paper", "imaging"].includes(key)).map(item => ({ ...item, received: receivedFiles(db, item.key) }))
+    .filter(({ source, received }) => !source.manual || received.total);
+  const imported = importedFiles();
+  if (imported.total) sources.push({ key: "files", source: { name: "Imported files" }, received: imported });
+  const nextColor = rowColors(sources.reduce((sum, { received }) => sum + received.calls.length, 0));
+  if (!sources.length) return '<div class="records-start"><p>Add the hospitals and clinics you have been to. Each one needs your portal sign-in to import.</p>' +
+    '<div class="formactions">' + action("Add data", "addData", "plus", "btn primary") + '</div></div>' + requestsUi.section();
+  return '<div class="records-layout"><div>' + requestsUi.section() + '<div class="records-by-source">' + sources.map(item => sourceSection(item, nextColor)).join("") +
+    '</div></div><nav class="outline" aria-label="Sources"></nav></div>';
 }
-function sourceSection({ key, source, visits, referenced, unlinked }) {
-  const entries = [
-    ...visits,
-    ...referenced.map(({ id, display, records }) => ({ visit: { id, title: display || "Visit", referenceOnly: true }, records })),
-  ].map(entry => ({ ...entry, source }));
-  const groups = recordGroups(entries, s.recordSort);
-  const unknownGroup = s.recordSort === "clinician" ? "Clinician not listed" : "Specialty or department not listed";
-  const count = [source.sandbox ? "Sandbox" : "", visits.length ? visits.length + (visits.length === 1 ? " visit" : " visits") : "",
-    referenced.length ? referenced.length + " referenced" : ""].filter(Boolean).join(" · ");
-  const loose = key !== "journal" && unlinked.length ? recordPanel("unlinked-" + key,
-    '<span>Unlinked records</span><small>' + unlinked.length + '</small><span class="visit-chevron">' +
-      icon("next", 16) + '</span>',
-    () => groupedVisitRecords(unlinked, null), "unlinked-records") : "";
+// The outline follows the headings on the page. A health system's name goes to it. Its arrow, or its name once
+// you are there, opens its list. Lists stay the way the patient left them.
+const openedOutlines = new Set();
+const outlineParts = () => [...root.querySelectorAll(".records-source, .records-source .apicall")];
+function drawOutline() {
+  const nav = root.querySelector(".outline");
+  if (!nav) return;
+  const groups = [];
+  let heading = "";
+  outlineParts().forEach((part, i) => {
+    const name = esc(part.querySelector("h2, h3").textContent);
+    const button = '<button type="button" data-act="outline" data-val="' + i + '">' + name + '</button>';
+    if (part.matches(".apicall")) {
+      const { group } = part.dataset;
+      groups.at(-1).parts.push((group && group !== heading ? '<li class="outline-group">' + esc(group) + "</li>" : "") + "<li>" + button + "</li>");
+      heading = group;
+    }
+    else groups.push({ open: openedOutlines.has(part.id), parts: [], button: part.querySelector(".apicall") ? '<div class="outline-system">' + button + '<button type="button" data-act="outlineToggle" data-val="' + i +
+      '" aria-expanded="' + openedOutlines.has(part.id) + '" aria-label="Sections in ' + name + '">' + icon("next", 12) + '</button></div>' : button });
+  });
+  nav.innerHTML = "<h2>Sources</h2><ul>" + groups.map(({ button, parts, open }) => "<li" + (open ? ' class="open"' : "") + ">" + button + (parts.length ? "<ul>" + parts.join("") + "</ul>" : "") + "</li>").join("") + "</ul>";
+  followOutline();
+}
+function toggleOutline(at) {
+  const toggle = root.querySelector('.outline [data-act="outlineToggle"][data-val="' + at + '"]');
+  if (!toggle) return;
+  const open = toggle.closest("li").classList.toggle("open"), { id } = outlineParts()[at];
+  toggle.setAttribute("aria-expanded", String(open));
+  if (open) openedOutlines.add(id); else openedOutlines.delete(id);
+}
+// The end of the page cannot scroll far enough to tell its last sections apart, so the one that was clicked counts.
+let clickedPart = -1;
+function followOutline() {
+  const nav = root.querySelector(".outline");
+  if (!nav?.offsetParent) return;
+  const parts = outlineParts(), atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+  if (!atEnd) clickedPart = -1;
+  const at = atEnd ? parts[clickedPart] ? clickedPart : parts.length - 1 : Math.max(0, parts.findLastIndex(part => part.getBoundingClientRect().top <= 90));
+  const current = nav.querySelector('[data-act="outline"][data-val="' + at + '"]');
+  if (!current || current.hasAttribute("aria-current")) return;
+  const previous = nav.querySelector("[aria-current]"), group = current.closest(".outline > ul > li");
+  previous?.removeAttribute("aria-current");
+  current.setAttribute("aria-current", "true");
+  // A long outline scrolls by itself, without moving the page.
+  nav.scrollTop = (current.offsetParent ? current : group).offsetTop - nav.clientHeight / 2;
+}
+window.addEventListener("scroll", followOutline, { passive: true });
+window.addEventListener("resize", followOutline);
+const cardLimit = 8;
+// Every row gets a color no other row on the page has. Even steps around the color wheel keep them apart,
+// three depths separate the closest hues, and the stride puts unlike colors next to each other.
+function rowColors(total) {
+  const gcd = (a, b) => b ? gcd(b, a % b) : a;
+  let stride = Math.max(1, Math.round(total * 0.38));
+  while (gcd(stride, total) > 1) stride++;
+  let row = 0;
+  return () => {
+    const slot = row++ * stride % total;
+    // The wheel wraps, so its last step must not share a depth with its first.
+    const depth = total % 3 === 1 && slot === total - 1 ? 1 : slot % 3;
+    return '" data-depth="' + depth + '" style="--hue:' + (slot * 360 / total).toFixed(1);
+  };
+}
+const addedByHand = file => ["scan", "imaging"].includes(file.kind);
+function fileCard(file, gaps) {
+  const text = file.text && file.text !== file.title ? file.text : "";
+  const documents = (file.attachments || []).filter(a => a.available).length;
+  const lost = gaps && (gaps.length && gaps.every(gap => gap.absent) ? (db.sources[file.source]?.vendor || "The source") + " sent this with nothing inside it."
+    : gaps.length ? gaps.map(gap => gap.title).join(" and ") + " not received. " + [...new Set(gaps.map(gap => refusal(gap.reason)))].join(" ")
+    : "The source marked this report final, but there is no result or file inside it.");
+  // Repeated orders share a title. The visit each one came from tells them apart.
+  const order = file.resourceType === "ServiceRequest" && [file.encounterReferences?.[0]?.display, orderDetails(file)].filter(Boolean).join(" · ");
+  const from = file.parent && db.sources[file.source] ? "Done at " + db.sources[file.source].name : "";
+  const detail = lost || [from, order || text].filter(Boolean).join(" · ") || (documents ? countLabel(documents, "file") : "") || file.author;
+  return '<button type="button" class="filecard" data-act="record" data-val="' + esc(file.id) + '"><span class="filecard-top"><time>' + fmt(file.date, true) +
+    '</time>' + recordTags(file, gaps) + '</span><strong>' + esc(file.title) + '</strong>' +
+    (detail ? '<small>' + esc(detail.slice(0, 200)) + '</small>' : "") + '</button>';
+}
+function missingCard({ display, mentions }, type) {
+  const noun = type === "Encounter" ? "Visit" : "Order or referral";
+  return '<div class="filecard absent"><span class="filecard-top">' + arrivalTag("missing", "Not received") + '</span><strong>' + esc(display || noun) +
+    '</strong><small>' + countLabel(mentions, "record") + (mentions === 1 ? " mentions it" : " mention it") + '</small></div>';
+}
+// Access denied can mean the whole record type was never granted, or that the source refused these particular records.
+function whyRefused(source, { type, result, reason, missing }) {
+  const vendor = source.vendor || "The source";
+  const said = reason || missing.find(item => item.reason)?.reason;
+  const quote = said ? " " + vendor + "’s answer: “" + said + "”" : "";
+  if (!/\b403\b/.test(result) || !source.granted) return refusal(result) + quote;
+  return (source.granted.includes(type) ? vendor + " gave Throughline access to " + type + " records, but refused " + (missing.length ? "these." : "this search.")
+    : vendor + " didn’t give Throughline access to " + type + " records when you signed in.") + quote;
+}
+const moreCardsLabel = (open, total) => '<strong data-total="' + total + '">' + (open ? icon("minus", 16) + "Show fewer" : "Expand all " + total + icon("plus", 16)) + '</strong>';
+function moreCards(panel) {
+  const button = document.querySelector('[data-act="moreCards"][data-val="' + CSS.escape(panel) + '"]'), open = !openRecordPanels.has(panel);
+  if (open) {
+    openRecordPanels.add(panel);
+    button.insertAdjacentHTML("beforebegin", recordPanels.get(panel)());
+  } else {
+    openRecordPanels.delete(panel);
+    button.parentElement.querySelector(".filecards-rest")?.remove();
+  }
+  button.setAttribute("aria-expanded", open);
+  button.innerHTML = moreCardsLabel(open, button.querySelector("strong").dataset.total);
+  button.scrollIntoView({ block: "nearest" });
+}
+function callSection(key, call, partial, color, group) {
+  const { name, type, files, missing, result } = call;
+  // Incomplete records come first, so a gap is never behind "Show all".
+  const ordered = [...files.filter(file => partial.has(file.id)), ...files.filter(file => !partial.has(file.id))];
+  const cards = list => list.map(file => fileCard(file, partial.get(file.id))).join("");
+  const refused = result.includes("incomplete");
+  const note = refused ? whyRefused(db.sources[key], call) : "";
+  // The last card opens the rest. It would save nothing in place of a single record.
+  const limit = ordered.length > cardLimit + 1 ? cardLimit : ordered.length, rest = ordered.slice(limit);
+  const panel = "files-" + key + "-" + name, open = openRecordPanels.has(panel);
+  if (rest.length) recordPanels.set(panel, () => '<div class="filecards-rest">' + cards(rest) + '</div>');
+  return '<section class="apicall' + color + '" data-group="' + esc(group) + '"><div class="apicall-head"><h3>' + esc(searchLabel(name)) + (files.length ? " (" + files.length + ")" : "") + '</h3>' + (db.sources[key] && (!files.length || files.some(file => !addedByHand(file) && file.parent !== key)) ? '<code>' + esc(apiName(key, call)) + '</code>' : "") + '<p>' +
+    (missing.length ? arrivalTag("missing", missing.length + " not received") : refused ? (files.length ? arrivalTag("partial", "Partial") : arrivalTag("missing", "Not received")) : "") + '</p></div><div class="apicall-body">' +
+    (note ? '<p class="apicall-note">' + esc(note) + '</p>' : "") +
+    (ordered.length || missing.length ? '<div class="filecards">' + cards(ordered.slice(0, limit)) +
+      missing.map(item => missingCard(item, type)).join("") + (rest.length ? (open ? recordPanels.get(panel)() : "") +
+      '<button type="button" class="filecard more" data-act="moreCards" data-val="' + esc(panel) + '" aria-expanded="' + open + '">' + moreCardsLabel(open, files.length) + '</button>' : "") + '</div>' : "") + '</div></section>';
+}
+// The source refused these to the patient's login. Say so once, with what did arrive in their place.
+const unsharedNouns = { Encounter: "Visit", ServiceRequest: "Order" };
+function unsharedSection(source, unshared, grouped) {
+  if (!unshared.length) return "";
+  const vendor = source.vendor || "The source";
+  const total = unshared.reduce((sum, { count = 1 }) => sum + count, 0);
+  const card = ({ type, display, mentions, count, search }) => {
+    const noun = unsharedNouns[type] || "Record";
+    const [title, detail] = search ? [searchLabel(search), "All of it"] : count ? [countLabel(count, "detailed finding"), "The result they belong to is here and names each one"] :
+      [display || noun, noun + " details. " + countLabel(mentions, "record") + " from it " + (mentions === 1 ? "is" : "are") + " here"];
+    return '<div class="filecard absent"><strong>' + esc(title) + '</strong><small>' + esc(detail) + '</small></div>';
+  };
+  return '<section class="apicall" data-group="' + (grouped ? "Not shared" : "") + '"><div class="apicall-head"><h3>Refused by ' + esc(vendor) + ' (' + total + ')</h3><code>' + esc(vendor + " refused to share these particular records saying “" + unshared[0].reason + "”") + '</code></div><div class="apicall-body">' +
+    '<div class="filecards">' + unshared.map(card).join("") + '</div></div></section>';
+}
+function sourceSection({ key, source, received }, nextColor) {
+  const { partial, calls, unshared } = received;
+  // A short list reads fine without headings.
+  const grouped = calls.length > 4;
+  const span = key !== "files" && recordSpan(calls.flatMap(({ files }) => files), today());
+  const month = date => date.length < 7 ? date : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(date.slice(0, 7) + "-01"));
+  const refreshed = !db.demo && refreshedDay(key);
+  const about = [key === "files" && "Open a file to choose where it is filed", db.places?.[key] && { place: db.places[key] }, span && [...new Set(span.map(month))].join(" – ")].filter(Boolean).map(part => part.place ? '<span class="place">' + esc(part.place) + "</span>" : "<span>" + esc(part) + "</span>").join(" ");
+  const groups = new Map();
+  const place = (group, row) => row && groups.set(group, [...groups.get(group) || [], row]);
+  for (const call of calls) place(grouped ? call.group : "", callSection(key, call, partial, nextColor(), grouped ? call.group : ""));
+  place(grouped ? "Not shared" : "", unsharedSection(source, unshared, grouped));
   return '<section class="records-source" id="records-' + key + '"><div class="records-source-head"><div>' +
-    '<h2>' + esc(source.name) + '</h2>' + (count ? '<p>' + count + '</p>' : '') + '</div>' + recordSync(key, source) + '</div>' +
-    (entries.length ? '<div class="record-groups">' + groups.map(([name, relatedVisits]) => '<div class="record-group">' +
-      (s.recordSort === "date" ? "" : '<h3>' + esc(name || unknownGroup) + '</h3>') +
-      '<div class="sourcevisits">' + relatedVisits.map(visitCard).join("") + '</div></div>').join("") + '</div>' :
-      (source.lastSync ? '<p class="records-empty">No visits in this import.</p>' : '')) + loose + '</section>';
+    '<h2>' + esc(source.name) + '</h2>' + (about ? '<p>' + about + '</p>' : '') + '</div>' + (refreshed ? '<small class="refreshed">Last refreshed ' + esc(refreshed) + '</small>' : "") + (source.vendor && !source.lastSync ? '<div class="formactions">' + (source.platform ? action("Remove", "healthSystemRemove", "", "textbtn", key) : "") +
+      '<button type="button" class="btn" data-act="connect" data-val="' + esc(key) + '" aria-label="Connect ' + esc(source.name) + '">Connect</button></div>' : "") + '</div>' +
+    [...groups].map(([group, rows]) => '<div class="recordrows">' + (group ? '<h3 class="recordgroup">' + esc(group) + '</h3>' : "") + rows.join("") + '</div>').join("") + '</section>';
 }
-function recordPanel(id, summary, details, className) {
-  const open = openRecordPanels.has(id);
+function recordPanel(id, summary, details, className, open = openRecordPanels.has(id)) {
   recordPanels.set(id, details);
   return '<details class="' + className + '" data-record-panel="' + esc(id) + '"' + (open ? " open" : "") +
     '><summary>' + summary + '</summary><div class="visitdetails"' + (open ? ' data-loaded="true"' : '') + '>' +
     (open ? details() : "") + '</div></details>';
 }
-function manageRecords() {
-  modal("Sources", '<div class="record-connections">' + Object.entries(db.sources).map(([key, source]) =>
-    '<section class="record-connection"><div><strong>' + esc(source.name) + '</strong>' + recordSync(key, source) +
-    '</div>' + sourceCoverage(source.coverage) + '</section>').join("") + '</div><div class="formactions record-source-tools">' +
-    action("Import scan", "scan", "plus") + action("Add visit", "outsideVisit", "plus") +
-    action("Request integration", "integration", "source") + '</div>' +
-    (db.integrationRequests || []).map(request => '<p class="meta">' + esc(request.name) + ' · Request saved locally</p>').join(""));
+const dataChoices = [
+  ["healthSystem", "system", "Health system", "Sign in to a hospital or clinic portal and import what it shares"],
+  ["imaging", "imaging", "Scans", "X-rays, CTs, MRIs and other images from a ZIP, folder or disc"],
+  ["scan", "document", "Paper record", "A PDF or a photo of a report, letter or note"],
+  ["outsideVisit", "visit", "Past visit", "Type in a visit that is not in a portal"],
+  ["recordRequests", "brief", "Request records by letter", "Ask a hospital for anything its portal does not share"],
+];
+function addData() {
+  modal("Add data", '<ul class="datachoices">' + dataChoices.map(([act, ico, title, detail]) => '<li><button type="button" data-act="' + act + '" data-val="">' +
+    icon(ico, 20) + '<span><strong>' + title + '</strong><small>' + detail + '</small></span></button></li>').join("") + '</ul>');
+}
+function addHealthSystem() {
+  modal("Add a health system", field("healthsystem", "Hospital, clinic or city",
+    '<input id="healthsystem" type="search" autocomplete="off" autofocus placeholder="e.g. Mayo Clinic or Madison WI" aria-describedby="healthsystem-count">') +
+    '<p id="healthsystem-count" class="meta" role="status">The list is on this computer. Nobody sees what you search for.</p><ul id="healthsystem-results" class="healthsystems"></ul>' +
+    '<p class="meta">Includes places that use Epic or athenahealth. ' + action("Can’t find yours?", "integration", "", "textbtn") + '</p>');
+  document.querySelector("#healthsystem").focus();
+  // The list takes a second to open. Start before the first letter.
+  api("health-systems?q=").catch((error) => note(error.message));
+}
+let systemSearch = 0;
+async function findHealthSystems(query) {
+  const turn = ++systemSearch;
+  await new Promise((resolve) => setTimeout(resolve, 150));
+  if (turn !== systemSearch) return;
+  if (query.trim().length > 1) document.querySelector("#healthsystem-count")?.replaceChildren("Searching…");
+  const found = query.trim().length < 2 ? [] : await api("health-systems?q=" + encodeURIComponent(query));
+  const list = document.querySelector("#healthsystem-results");
+  // Typing can outrun a search, and the dialog can close. Show only the latest answer.
+  if (turn !== systemSearch || !list) return;
+  list.innerHTML = found.map((item) => '<li><div><strong>' + esc(item.name) + '</strong><small>' +
+    esc([item.match, item.place, item.locations > 1 && item.locations.toLocaleString("en-US") + " locations", item.vendor].filter(Boolean).join(" · ")) + '</small></div>' +
+    (db.sources[item.id] ? '<span class="meta">Added</span>' : '<button type="button" class="btn" data-act="healthSystemAdd" data-val="' + esc(JSON.stringify([item.id, item.name])) +
+      '" aria-label="Add ' + esc(item.name) + '">Add</button>') + '</li>').join("");
+  document.querySelector("#healthsystem-count").textContent = query.trim().length < 2 ? "Type at least two letters."
+    : !found.length ? "No match. Try fewer words, or the name on your portal." : found.length === 20 ? "Showing the 20 closest. Add a city or state to narrow it." : found.length + (found.length === 1 ? " match" : " matches");
+}
+// The report for a scan, and the scans for a report.
+const scansFor = id => db.edges.filter(e => e.label === "images for" && e.to === id).map(e => node(e.from)).filter(Boolean);
+function viewScan(scan, label = "View images") {
+  if (!scan.imaging?.images) return "";
+  if (!db.viewer.installed) return action(label, "viewerMissing", "imaging", "btn");
+  const list = encodeURIComponent("/scans/" + encodeURIComponent(scan.imaging.uid) + ".json");
+  return '<a class="btn" target="_blank" rel="noopener" href="' + esc(location.protocol + "//" + location.hostname + ":" + db.viewer.port + "/viewer?url=" + list) + '">' +
+    icon("imaging", 16) + esc(label) + '</a>';
+}
+let scanImport = null;
+function dropScanImport() {
+  const run = scanImport;
+  scanImport = null;
+  if (run?.id) api("imaging-cancel", { id: run.id }).catch(() => {});
+}
+// Where a file came from: a source in the list, or a new one named here.
+function sourceField(chosen = "", own = false, { label = "Hospital or clinic it came from", first = own ? ["scan", "The hospital named on each scan"] : ["", "Choose one"], except, existing = false } = {}) {
+  const sources = Object.entries(db.sources).filter(([id]) => id !== except);
+  if (!sources.length && !first[0] && !existing) chosen = "new";
+  return '<div class="sourcepick">' + field("site", label, '<select id="site" name="site" required><option value="' + first[0] + '">' + first[1] + '</option>' +
+    sources.map(([id, source]) => '<option value="' + esc(id) + '"' + (id === chosen ? " selected" : "") + '>' + esc(source.name) + '</option>').join("") +
+    (existing ? "" : '<option value="new"' + (chosen === "new" ? " selected" : "") + '>Add a new source…</option>') + '</select>') +
+    (existing ? "" : '<div class="newsource">' + field("siteName", "Name of the new source", input("siteName", "", "text", false)) + '</div>') + '</div>';
+}
+// Any record can move to another hospital, such as the clinic that ordered a scan done somewhere else.
+const canMove = n => n.source && n.source !== "journal" && !["problem", "system"].includes(n.kind);
+function filedUnder(n) {
+  const placed = db.sources[n.source], label = "Health system";
+  if (!Object.keys(db.sources).some(id => id !== n.source)) return "";
+  return '<form data-form="moveRecord" class="filedunder"><input type="hidden" name="id" value="' + esc(n.id) + '">' +
+    (placed ? sourceField(n.parent, false, { label, first: ["none", esc(placed.name)], except: n.source, existing: true }) : sourceField("", false, { label, existing: true })) +
+    '<div class="filedunder-save">' + (n.orderedBy && placed?.manual ? '<label class="linkall"><input type="checkbox" name="everyOrder" value="yes" checked><span>Do the same for everything ordered by ' + esc(n.orderedBy) + '</span></label>' : "") +
+    '<button class="btn primary" type="submit">Save</button></div></form>';
+}
+// Nothing to save until another hospital is picked.
+document.addEventListener("change", e => {
+  if (e.target.name === "site") e.target.closest(".filedunder")?.classList.add("changed");
+});
+function addScans() {
+  dropScanImport();
+  modal("Add scans", '<div class="scandrop" data-scandrop><p>Drop a ZIP, a folder or a disc here.</p><div class="formactions">' +
+    '<label class="btn">Choose files or a ZIP<input type="file" multiple data-scanfiles></label>' +
+    '<label class="btn">Choose a folder or disc<input type="file" webkitdirectory data-scanfiles></label></div></div>' +
+    '<p class="meta">For X-rays, CTs, MRIs, ultrasounds and other scans in DICOM format, as hospitals give them out. The original files are copied to this computer and sent nowhere.</p>');
+}
+const dicomStart = async (file) => {
+  const bytes = new Uint8Array(await file.slice(0, 132).arrayBuffer()), word = (from, length) => String.fromCharCode(...bytes.slice(from, from + length));
+  return word(128, 4) === "DICM" || word(0, 2) === "PK";
+};
+// A dropped folder arrives as a tree. Read every level.
+async function droppedFiles(items) {
+  const files = [], walk = async (entry) => {
+    if (entry.isFile) return void files.push(await new Promise((resolve, reject) => entry.file(resolve, reject)));
+    const reader = entry.createReader();
+    for (;;) {
+      const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+      if (!batch.length) return;
+      for (const child of batch) await walk(child);
+    }
+  };
+  // The browser empties the list after the drop, so take everything before waiting.
+  const dropped = [...items].filter(item => item.kind === "file").map(item => item.webkitGetAsEntry?.() || item.getAsFile());
+  for (const item of dropped) if (item instanceof File) files.push(item); else if (item) await walk(item);
+  return files;
+}
+async function sendScans(files) {
+  const run = scanImport = {};
+  // Closing the window, or starting again, stops this import and clears its files.
+  const current = () => scanImport === run && dialog.open && dialog.querySelector("[data-scanprogress]");
+  modal("Adding scans", '<p role="status" data-scanprogress>Looking for scans…</p><progress class="scanprogress" max="1" value="0" aria-label="Progress"></progress>');
+  try {
+    const { id } = await api("imaging-start", {});
+    run.id = id;
+    const queue = [];
+    let ignored = 0;
+    for (const file of files) if (await dicomStart(file)) queue.push(file); else ignored++;
+    const total = queue.length;
+    if (!total) throw Error("No scans found in there. Choose the whole disc or folder, or the ZIP the hospital gave you.");
+    let done = 0;
+    const worker = async () => {
+      for (let file; current() && (file = queue.shift());) {
+        const res = await fetch("/api/imaging-file?id=" + encodeURIComponent(id), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+        const found = await res.json();
+        if (!res.ok) throw Error(found.error || "A file could not be read.");
+        done++;
+        if (!current()) return;
+        dialog.querySelector("progress").value = done / total;
+        dialog.querySelector("[data-scanprogress]").textContent = total === 1 ? "Reading the files…" : done.toLocaleString("en-US") + " of " + total.toLocaleString("en-US") + " files read";
+      }
+    };
+    if (total === 1) dialog.querySelector("[data-scanprogress]").textContent = "Reading the files. A large ZIP can take a few minutes…";
+    await Promise.all([1, 2, 3, 4].map(worker));
+    if (!current()) return;
+    reviewScans(id, await api("imaging?id=" + encodeURIComponent(id)));
+  } catch (error) {
+    if (!current()) return;
+    addScans();
+    dialog.querySelector(".error").textContent = error.message;
+  } finally {
+    // The window can close before the import has a number to cancel.
+    if (run.id && scanImport !== run) api("imaging-cancel", { id: run.id }).catch(() => {});
+  }
+}
+function reviewScans(id, { studies, unreadable }) {
+  if (!studies.length) throw Error("No scans could be read from those files.");
+  modal("Check your scans", form("imaging", '<input type="hidden" name="id" value="' + esc(id) + '"><ul class="scanlist">' + studies.map((study, i) => {
+    const known = study.choices.some(choice => choice.id === study.report);
+    return '<li><label class="scanpick"><input type="checkbox" name="pick" value="' + i + '"' + (study.otherPerson ? "" : " checked") + '><span><strong>' + esc(study.title) + '</strong><small>' +
+      esc([study.date ? fmt(study.date, true) : "No date", study.type, study.images ? countLabel(study.images, "image") : "No pictures", study.place].filter(Boolean).join(" · ")) + '</small>' +
+      (study.patient ? '<small>Name on the scan: ' + esc(study.patient) + (study.birthDate ? ", born " + fmt(study.birthDate, true) : "") + '</small>' : "") + '</span></label>' +
+      '<input type="hidden" name="uid" value="' + esc(study.uid) + '">' +
+      (study.otherPerson ? '<p class="scanwarning">The birth date on this scan is different from yours. Only add it if it is yours.</p>' : "") +
+      (study.saved ? '<p class="meta">Already saved. Any new images will be added to it.</p>' : "") +
+      '<label>Report<select name="report"><option value="">No report linked</option>' + study.choices.map(choice => '<option value="' + esc(choice.id) + '"' +
+        (known && choice.id === study.report ? " selected" : "") + '>' + esc([choice.title, choice.date && fmt(choice.date, true)].filter(Boolean).join(" · ")) + '</option>').join("") + '</select></label>' +
+      (study.report && !study.saved ? '<p class="meta">' + (study.certain ? "Matched by its scan or order number." : "Same day and same kind of scan. Check that it is the right one.") + '</p>' : "") + '</li>';
+  }).join("") + '</ul>' + (unreadable ? '<p class="scanwarning">' + countLabel(unreadable, "scan file") + ' could not be read and ' + (unreadable === 1 ? "was" : "were") + ' left out.</p>' : "") + sourceField("", studies.every(study => study.place || study.report || study.saved)), "Save scans"));
 }
 const visitSections = [
   ["Visit & notes", [["document", "Clinical notes"], ["condition", "Conditions"], ["other", "Other records"]]],
-  ["Medications", [["treatment", "Medication orders"]]],
+  ["Medications", [["treatment", "Medications, vaccines and surgeries"]]],
   ["Orders & results", [["request", "Referrals and orders"], ["visit", "Visits linked to an order"],
     ["imaging", "Imaging reports"], ["report", "Other reports"], ["test", "Measurements and tests"]]],
 ];
@@ -507,8 +904,8 @@ function groupedVisitRecords(records, visit) {
       const items = byKind.get(key);
       if (!items.length) return "";
       const rows = items.map(visitRecordRow).join("");
-      if (items.length > 12) return '<details class="record-batch"><summary>' + label +
-        ' <small>' + items.length + '</small></summary>' + rows + '</details>';
+      if (items.length > 12) return '<details class="record-batch">' +
+        disclosure(label + " <small>" + items.length + "</small>") + rows + '</details>';
       return '<div class="visitsubgroup"><h5>' + label + '</h5>' + rows + '</div>';
     }).join("");
     const original = visit && index === 0 ? action("Open visit record", "record", "folder", "textbtn", visit.id) : "";
@@ -516,39 +913,206 @@ function groupedVisitRecords(records, visit) {
     return '<section class="visitrecords"><h4>' + title + '</h4>' + original + lists + '</section>';
   }).join("");
 }
+const attachmentUrl = (id, index) => "/api/attachment?id=" + encodeURIComponent(id) + "&index=" + index;
+function readableFile(record) {
+  const files = record.attachments || [];
+  const readable = files.flatMap((file, i) => file.available && /^text\/(html|plain)/.test(file.contentType) ? [i] : []);
+  return readable.find(i => /impression/i.test(files[i].title)) ?? readable[0] ?? -1;
+}
+// The written words behind a record. Undefined means its file has not been read yet.
+function writtenText(record) {
+  if (record.text && record.text !== record.title) return record.text;
+  const text = readableFile(record) < 0 ? "" : fileText.get(node(record.id));
+  return text === "" ? linkedResults(record) : text;
+}
+// Some reports hold no words of their own. The source keeps them in the results the report links to.
+function linkedResults(record) {
+  const found = (record.resultReferences || []).map(({ id }) => db.nodes.find(n => n.id === id)).filter(n => n?.text && n.text !== n.title);
+  return found.length === 1 ? found[0].text : found.map(n => n.title + ": " + n.text).join("\n");
+}
+async function readFile(record) {
+  const index = readableFile(record), key = node(record.id);
+  let text = "";
+  try {
+    const res = await fetch(attachmentUrl(record.id, index));
+    if (res.ok) {
+      text = await res.text();
+      if (record.attachments[index].contentType.startsWith("text/html")) {
+        const doc = new DOMParser().parseFromString(text, "text/html");
+        doc.querySelectorAll("script, style, title").forEach(el => el.remove());
+        const words = doc.createTreeWalker(doc.documentElement, NodeFilter.SHOW_TEXT);
+        while (words.nextNode()) words.currentNode.data = words.currentNode.data.replace(/\s+/g, " ");
+        doc.querySelectorAll("td, th").forEach(el => el.after(" "));
+        doc.querySelectorAll("br, p, div, li, tr, h1, h2, h3, h4, h5, h6").forEach(el => el.after("\n"));
+        text = doc.documentElement.textContent;
+      }
+    }
+  } catch { /* The link to the original stays available. */ }
+  fileText.set(key, text.trim());
+}
+function visitExcerpt(record, noun, extra = "") {
+  const text = writtenText(record), index = readableFile(record), files = record.attachments || [];
+  const long = text?.length > 320;
+  const other = files.findIndex(file => file.available);
+  const link = index < 0 && other < 0 ? "" : '<a class="textbtn" target="_blank" rel="noopener" href="' +
+    esc(attachmentUrl(record.id, index < 0 ? other : index)) + '">' +
+    (long ? "Read the full " + noun : "Open the original") + icon("external", 14) + '</a>';
+  if (text === undefined) return '<p class="visit-missing">Opening the ' + noun + '…</p>';
+  if (text) return '<p class="' + (record.reportType || noun === "note" ? "visit-quote" : "visit-value") + '">' +
+    esc(long ? text.slice(0, 600) : text) + '</p>' + link + extra;
+  const blocked = files.find(file => !file.available);
+  if (link) return link + extra;
+  return '<p class="visit-missing">' + (blocked
+    ? "The written " + noun + " didn’t come through." + (/\b403\b/.test(blocked.reason)
+      ? " " + esc(db.sources[record.source]?.vendor || "The portal") + " blocked the file." : "")
+    : ["scan", "imaging"].includes(record.kind) ? "Open it to see the scan." : "No written " + noun + " came with this record.") + '</p>' + extra;
+}
+function visitItem(record, visit, body) {
+  const when = record.date && record.date !== visit?.date ? '<small>' + fmt(record.date, true) + '</small>' : "";
+  return '<div class="visit-item"><button type="button" class="visit-open" data-act="record" data-val="' + esc(record.id) + '">' +
+    esc(record.title) + '</button>' + when + body + '</div>';
+}
+const problemsAt = visitId => db.edges.filter(e => e.label === "discussed at" && e.to === visitId)
+  .map(e => node(e.from)).filter(n => n?.kind === "problem");
+function visitSummary(id, visit, records) {
+  const { notes, results, plans, readings, complaints, diagnoses } = visitHighlights(records);
+  const unread = [...notes, ...results].filter(record => writtenText(record) === undefined);
+  if (unread.length) Promise.all(unread.map(readFile)).then(() => {
+    const summary = document.querySelector('[data-visit-summary="' + CSS.escape(id) + '"]');
+    if (summary) summary.innerHTML = visitSummary(id, visit, records);
+  });
+  const part = (title, html, main = false) => html ? '<section class="visit-part' + (main ? " main" : "") + '"><h4>' + title +
+    '</h4><div>' + html + '</div></section>' : "";
+  const more = (count, noun) => count > 0 ? action(countLabel(count, "more " + noun), "visitAll", "", "textbtn", id) : "";
+  const limited = (items, noun, body) => items.slice(0, 6).map(record => visitItem(record, visit, body(record))).join("") +
+    more(items.length - 6, noun);
+  const missing = words => '<p class="visit-missing">' + words + '</p>';
+  const documents = notes.filter(record => record.kind === "document")
+    .sort((a, b) => (writtenText(b)?.length || 0) - (writtenText(a)?.length || 0));
+  const sections = documents.map(record => ({ record, ...noteSections(writtenText(record) || "") }));
+  const quote = key => {
+    const found = sections.filter((entry, i) => entry[key] &&
+      !sections.slice(0, i).some(earlier => earlier[key]?.includes(entry[key])));
+    return found.slice(0, 2).map(({ record, [key]: words }) => '<p class="visit-quote">' + esc(words) + '</p>' +
+      '<button type="button" class="visit-source" data-act="record" data-val="' + esc(record.id) + '">From ' +
+      esc([record.title, record.author].filter(Boolean).join(" · ")) + '</button>').join("") + more(found.length - 2, "note");
+  };
+  const names = items => [...new Set(items)].map(title => '<p class="visit-value"><strong>' + esc(title) + '</strong></p>').join("");
+  const listed = items => new Set(items.map(record => record.title.toLowerCase()));
+  const extra = (items, records) => names((items || []).filter(title => !listed(records).has(title.toLowerCase())));
+  const inNote = documents.length ? " The doctor’s note is below." : "";
+  const story = db.visitStories?.[id] || {};
+  const mine = key => story[key] ? '<p class="visit-value mine">' + esc(story[key]) + '</p><div class="visit-by">In my words ' +
+    action("Edit", "visitStory", "", "textbtn", key + ":" + id) + '</div>' : "";
+  const none = key => '<p class="visit-missing">None recorded.' + inNote + '</p>' +
+    (visit ? action("Add it in my words", "visitStory", "plus", "textbtn", key + ":" + id) : "");
+  const both = quote("both");
+  const complaint = extra(visit?.reasons, complaints) + limited(complaints, "complaint", () => "") + quote("complaint") + mine("complaint");
+  const diagnosis = extra(visit?.diagnoses, diagnoses) + limited(diagnoses, "diagnosis", () => "") + quote("diagnosis") + both + mine("diagnosis");
+  const treatment = limited(plans, "item", record => {
+    const order = orderDetails(record, false);
+    const detail = order ? "Order · " + order : record.text !== record.title ? record.text : "";
+    return detail ? '<p class="visit-value">' + esc(detail) + '</p>' : "";
+  }) + quote("treatment") + (both ? missing("The note covers diagnosis and plan together, above.") : "") + mine("treatment");
+  const tagged = problemsAt(id);
+  const tags = visit ? tagged.map(tagProblem).join("") + action(tagged.length ? "Edit" : "Tag a problem", "visitStory", tagged.length ? "" : "plus", "textbtn", "problem:" + id) : "";
+  const patientNotes = notes.filter(record => record.kind === "note");
+  const visitText = !documents.length && visit?.text && visit.text !== visit.title ? '<p class="visit-quote">' + esc(visit.text) + '</p>' : "";
+  const readingDates = [...new Set(readings.flatMap(reading => reading.dates))].sort();
+  const readingNotes = [
+    readingDates.some(date => date !== visit?.date) && "Dated " + [...new Set([readingDates[0], readingDates.at(-1)])].map(date => fmt(date, true)).join(" to ") + ".",
+    readings.some(reading => reading.noted) && "Some came with notes. Open All records to read them.",
+  ].filter(Boolean).join(" ");
+  return part("My problem", tags && '<div class="visit-tags">' + tags + '</div>', true) +
+    part("Complaint", complaint || none("complaint"), true) +
+    part("Diagnosis", diagnosis || none("diagnosis"), true) +
+    part("Treatment", treatment || none("treatment"), true) +
+    part("Doctor’s note", documents.length ? visitItem(documents[0], visit, '<small>' + esc(documents[0].author) + '</small>' +
+      visitExcerpt(documents[0], "note", more(documents.length - 1, "note"))) : "") +
+    part("What happened", visitText) +
+    part("My notes", limited(patientNotes, "note", record => visitExcerpt(record, "note"))) +
+    part("Tests and imaging", limited(results, "result", record => visitExcerpt(record, record.reportType ? "report" : "result"))) +
+    part("Readings", readings.length ? '<dl class="visit-readings">' + readings.map(({ label, values }) => '<div><dt>' + label +
+      '</dt><dd>' + esc(values.slice(0, 3).join(", ")) + (values.length > 3 ? " and " + (values.length - 3) + " more" : "") + '</dd></div>').join("") +
+      '</dl>' + (readingNotes ? missing(readingNotes) : "") : "");
+}
+function visitContents(id, visit, records) {
+  const all = () => groupedVisitRecords(records, visit);
+  if (s.editRecordLinks) return all();
+  return '<div data-visit-summary="' + esc(id) + '">' + visitSummary(id, visit, records) + '</div>' + (records.length
+    ? recordPanel("all-" + id, icon("next", 14) + '<span>All records (' + records.length + ')</span>', all, "visit-all")
+    : visit ? action("Open visit record", "record", "folder", "textbtn", visit.id) : "");
+}
+const tagProblem = n => '<span class="tag problem">' + icon("problem", 13) + esc(n.title) + '</span>';
+const storyFields = [
+  ["complaint", "Complaint", "What I went in for"],
+  ["diagnosis", "Diagnosis", "What they thought it was, even if they weren’t sure"],
+  ["treatment", "Treatment", "What they did or told me to do"],
+];
+const storyInputs = (story = {}) => storyFields.map(([name, label, hint]) => field(name, label,
+  '<textarea name="' + name + '" maxlength="2000" rows="2" placeholder="' + hint + '">' + esc(story[name]) + '</textarea>')).join("");
+function editVisitStory(value) {
+  const focus = value.slice(0, value.indexOf(":")), id = value.slice(focus.length + 1);
+  const visit = node(id), tagged = new Set(problemsAt(id).map(n => n.id));
+  const { records } = recordHistories().flatMap(({ visits }) => visits).find(entry => entry.visit.id === id);
+  const { complaints, diagnoses } = visitHighlights(records);
+  const known = new Set(problems().map(n => n.title.toLowerCase()));
+  const suggested = [...new Set([...visit.reasons || [], ...visit.diagnoses || [], ...[...complaints, ...diagnoses].map(n => n.title)])]
+    .filter(title => !known.has(title.toLowerCase()));
+  const choices = (name, title, items) => items.length ? '<fieldset class="choices"><legend>' + title + '</legend>' +
+    items.map(({ value, label, checked }) => '<label class="check"><input type="checkbox" name="' + name + '" value="' + esc(value) + '"' +
+      (checked ? " checked" : "") + '>' + esc(label) + '</label>').join("") + '</fieldset>' : "";
+  modal("My notes on this visit", '<p class="meta">' + esc([visit.title, visit.date && fmt(visit.date, true)].filter(Boolean).join(" · ")) + '</p>' +
+    form("visitStory",
+    '<input type="hidden" name="visitId" value="' + esc(id) + '">' +
+    '<p>Tag every visit about the same problem, wherever you were seen.</p>' +
+    choices("problem", "My problems", problems().filter(n => !resolvedAt(n) || tagged.has(n.id))
+      .map(n => ({ value: n.id, label: n.title, checked: tagged.has(n.id) }))) +
+    choices("newProblem", "From this visit", suggested.map(title => ({ value: title, label: title }))) +
+    field("ownProblem", "New problem, in my words", '<input name="ownProblem" maxlength="140" placeholder="My lower back hurts">') +
+    storyInputs(db.visitStories?.[id]), "Save"));
+  if (focus !== "problem") dialog.querySelector('[name="' + focus + '"]').focus();
+}
+function visitDate(value) {
+  const when = (value || "").slice(0, 10);
+  const known = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(when) && Number.isFinite(Date.parse(when));
+  if (!known) return '<span class="visitdate missing" aria-label="Date unavailable">—</span>';
+  return '<time class="visitdate" datetime="' + when + '">' + new Intl.DateTimeFormat("en-US", {
+    year: "numeric", ...(when.length >= 7 && { month: "short" }),
+    ...(when.length === 10 && { day: "numeric" }), timeZone: "UTC",
+  }).format(new Date(when)) + '</time>';
+}
 function visitCard({ visit, records, source, system, specialty, clinicians }) {
   const place = specialty || visit.department;
   const placeLabel = specialty ? specialty : place && `Department · ${place}`;
-  const metadata = [system !== source.name && system, s.recordSort !== "specialty" && placeLabel,
-    s.recordSort === "clinician" ? clinicians.slice(1).join(", ") : clinicians.join(", ")].filter(Boolean).join(" · ");
+  const { group } = s.timeline;
+  const oneSource = new Set(db.nodes.map(n => n.source).filter(key => key && key !== "journal")).size < 2;
+  const metadata = [(visit.organization || !oneSource) && system, group !== "specialty" && placeLabel,
+    (group === "clinician" ? clinicians.slice(1) : clinicians).join(", ")].filter(Boolean).join(" · ");
   const issue = [
     ["Visit reason", visit.reasons],
     ["Visit reason", records.filter(n => n.visitReason).map(n => n.title)],
     ["Visit diagnosis", visit.diagnoses],
-    ["Linked condition", records.filter(n => n.kind === "condition" && n.title !== "Condition").map(n => n.title)],
-    ["Linked problem", db.edges.filter(e => e.label === "discussed at" && e.to === visit.id)
-      .map(e => node(e.from)).filter(n => n?.kind === "problem").map(n => n.title)],
+    ["Diagnosis", records.filter(n => n.kind === "condition" && n.title !== "Condition").map(n => n.title)],
   ].find(([, values]) => values?.length);
-  const issues = issue ? issue[0] + " · " + [...new Set(issue[1])].join(", ") : "";
+  const issueNames = [...new Set(issue?.[1])];
+  const issues = issue ? issue[0] + " · " + issueNames.join(", ") : "";
   const status = ["planned", "cancelled", "entered-in-error"].includes(visit.encounterStatus)
     ? '<small class="visitstatus">' + esc(visit.encounterStatus.replaceAll("-", " ")) + '</small>' : "";
-  const when = (visit.encounterStart || visit.date || "").slice(0, 10);
-  const known = /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(when) && Number.isFinite(Date.parse(when));
-  const dateLabel = known ? new Intl.DateTimeFormat("en-US", {
-    year: "numeric", ...(when.length >= 7 && { month: "short" }),
-    ...(when.length === 10 && { day: "numeric" }), timeZone: "UTC",
-  }).format(new Date(when)) : "";
-  const date = known ? '<time class="visitdate" datetime="' + when + '">' + dateLabel + '</time>' :
-    '<span class="visitdate missing" aria-label="Visit date unavailable">—</span>';
   const title = visit.visitTypes?.at(-1) || visit.title;
-  const summary = '<span class="visit-row">' + date +
-    '<span class="visit-copy"><span class="visittitle"><strong>' + esc(title) + '</strong>' + status + '</span>' +
+  const spans = visit.recordsFrom && visit.recordsFrom !== visit.date;
+  const when = spans ? '<span class="visitdate">' + fmt(visit.recordsFrom, true) + ' to<br>' + fmt(visit.date, true) + '</span>' : visitDate(visit.encounterStart || visit.date);
+  const unsent = visit.referenceOnly ? (source.vendor || "The source") + (keptFromPatient(source.refusals?.[visit.id])
+    ? " refused to share this visit’s own details, but its records are here." : " didn’t send this visit, only records that mention it.") +
+    (visit.recordsFrom ? (spans ? " Dates are" : " Date is") + " from " + (records.length === 1 ? "that record." : "those records.") : "") : "";
+  const summary = '<span class="visit-row">' + when +
+    '<span class="visit-copy"><span class="visittitle"><strong>' + esc(title) + '</strong>' + status + problemsAt(visit.id).map(tagProblem).join("") + '</span>' +
     (metadata ? '<small class="visitmeta">' + esc(metadata) + '</small>' : "") +
     (issues ? '<span class="visitreason">' + esc(issues) + '</span>' : "") +
-    (visit.referenceOnly ? '<small class="visitmeta">Visit details unavailable</small>' : '') +
+    (unsent ? '<small class="visitmeta">' + esc(unsent) + '</small>' : '') +
     '</span><span class="visit-count">' + (records.length ? records.length + (records.length === 1 ? " record" : " records") : "") +
     '</span><span class="visit-chevron">' + icon("next", 16) + '</span></span>';
-  return recordPanel(visit.id, summary, () => groupedVisitRecords(records, visit.referenceOnly ? null : visit),
+  return recordPanel(visit.id, summary, () => visitContents(visit.id, visit.referenceOnly ? null : visit, records),
     "sourcevisit" + (visit.referenceOnly ? " referenced-visit" : ""));
 }
 function placedVisitLabel(visit, source) {
@@ -581,29 +1145,6 @@ async function saveVisitPlacement(recordId, visitId) {
   }
   note(visitId ? "Record placed under visit." : "Source placement restored.");
 }
-const partialImport = (coverage = {}) => Object.values(coverage).some(result => result.includes("incomplete"));
-function sourceCoverage(coverage = {}) {
-  const searches = Object.entries(coverage);
-  if (!searches.length) return "";
-  return '<details class="sourcecoverage"><summary>Import details' +
-    "</summary>" + searches.map(([name, result]) =>
-      "<small>" + esc(name) + " · " + esc(result) + "</small>"
-    ).join("") + "</details>";
-}
-function importDetails(key) {
-  const source = db.sources[key];
-  const incomplete = Object.entries(source.coverage || {}).filter(([, result]) => result.includes("incomplete"));
-  const labels = { MedicationRequest: "Medication orders", "Referenced visits": "Referenced visits",
-    ServiceRequest: "Orders and referrals", DocumentReference: "Clinical notes", DiagnosticReport: "Reports" };
-  const summary = incomplete.map(([name, result]) => {
-    const [prefix] = name.split(" · ");
-    const label = labels[prefix] || name;
-    const description = /\(403\)/.test(result) ? "The source denied access (403)." :
-      /\(400\)/.test(result) ? "The source rejected the request (400)." : result;
-    return '<li><strong>' + esc(label) + '</strong><span>' + esc(description) + '</span></li>';
-  }).join("");
-  modal(source.name + " import", '<ul class="import-issues">' + summary + '</ul>' + sourceCoverage(source.coverage));
-}
 function options(items, val = "") {
   return items.map((n) =>
     '<option value="' + esc(n.id) + '" ' + (val === n.id ? "selected" : "") + ">" + esc(n.title) + "</option>"
@@ -619,13 +1160,14 @@ const problemSelect = () =>
   '<select name="problem"><option value="">No problem linked</option>' +
   options(problems(), node(s.selected)?.kind === "problem" ? s.selected : "") + "</select>";
 const form = (kind, body, submit) =>
-  '<form data-form="' + kind + '">' + body + '<button class="btn primary" type="submit">' + esc(submit) +
-  "</button></form>";
+  '<form data-form="' + kind + '">' + body + '<div class="formsubmit"><p class="error" role="alert"></p><button class="btn primary" type="submit">' + esc(submit) +
+  "</button></div></form>";
 function requestIntegration(){
   modal("Request an integration",form("integration",
     '<p>Enter either a practice or hospital name, or the name of its records system. Leave out patient details.</p>'+
     field("name","Practice, hospital or EHR",'<input name="name" required maxlength="100" placeholder="e.g. My local PT clinic or Jane">')+
-    '<p>This prototype saves requests on this computer only. Nothing is sent to a developer or clinic.</p>',"Save request locally"))
+    '<p>This prototype saves requests on this computer only. Nothing is sent to a developer or clinic.</p>',"Save request locally")+
+    (db.integrationRequests || []).map(request => '<p class="meta">' + esc(request.name) + ' · Request saved locally</p>').join(""))
 }
 function outsideVisit(){
   modal("Add a completed visit",form("entry",
@@ -636,6 +1178,7 @@ function outsideVisit(){
     field("date","Visit date",input("date",today(),"date")) +
     field("mode","Visit type",'<select name="mode"><option value="">Unspecified</option><option>In person</option><option>Virtual</option></select>') +
     field("problem","Related problem",problemSelect()) +
+    storyInputs() +
     field("text","What happened?",textarea("text")) +
     '<label class="check"><input type="checkbox" required name="attended" value="yes">I attended this visit and it is missing from my timeline.</label>',"Save visit"));
 }
@@ -672,40 +1215,18 @@ function entry() {
     ),
   );
 }
-function record(id) {
-  const n = node(id);
-  const placement = db.visitPlacements?.[id];
-  const patientLink = placement ? '<p class="meta">Placed by you · ' + esc(placedVisitLabel(
-    node(placement.visitId) || { title: placement.display || "Visit" }, db.sources[placement.source]?.name,
-  )) + '</p>' : "";
-  const encounterLinks = n.encounterReferences?.length
-    ? '<ul class="record-provenance">' + n.encounterReferences.map(ref => {
-      const visit = node(ref.id);
-      const label = visit?.title || ref.display || "Visit details unavailable";
-      return '<li>Linked by ' + esc(sourceName(n)) + ' to ' + esc(label) +
-        (visit?.date ? ' · ' + fmt(visit.date, true) : '') + '</li>';
-    }).join("") + '</ul>' : "";
-  modal(
-    n.title,
-    '<div class="tags">' + tag(n) + '</div><p class="meta">' + esc(n.author) + " · " + fmt(n.date, true) +
-      " · " + esc(sourceName(n)) + '</p>' + patientLink + encounterLinks + '<div class="inset"><p>' + esc(n.text) + "</p></div>" +
-      (orderDetails(n) ? '<p class="meta">' + esc(orderDetails(n)) + '</p>' : "") +
-      (n.outcome ? "<p>Outcome · " + esc(n.outcome) + "</p>" : "") +
-      (n.feedback ? "<p>Private feedback · " + esc(n.feedback) + "</p>" : "") +
-      (n.kind === "scan"
-        ? '<a class="btn" href="/api/scan?id=' + encodeURIComponent(n.id) +
-          '" target="_blank" rel="noopener">Open original scan</a>'
-        : "") +
-      (n.hasRaw ? action("Original FHIR record", "raw", "source", "btn", id) : "") +
-      (n.attachments || []).map((a, i) =>
-        a.available
-          ? '<a class="btn" target="_blank" rel="noopener" href="/api/attachment?id=' +
-            encodeURIComponent(id) + "&index=" + i + '">Open ' + esc(a.title || "clinical document") + "</a>"
-          : "<p>" + esc(a.title || "Attachment") + " · " + esc(a.reason) + "</p>"
-      ).join("") + '<div class="formactions">' + action("Show on map", "locate", "map", "btn", id) +
-      action("Link a record", "link", "link", "btn", id) +
-      (canPlaceRecord(n) ? action("Place under a visit", "placeRecord", "visit", "btn", id) : "") + "</div>",
-  );
+const filing = n => (canMove(n) ? filedUnder(n) : "") + '<div class="rec-show">' + action("Show locally", "reveal", "folder", "btn", n.id) + action("Show on map", "locate", "map", "btn", n.id) + '</div>';
+const recordUi = recordScreen({ state: () => db, node, modal, dialog, action, fmt, writtenText, readFile, attachmentUrl, scansFor, viewScan, sourceName, refusal, filing, readPaper: id => api("paper-text", { id }),
+  openRequest: name => (db.recordRequests || []).some(r => !r.done && r.hospital.toLowerCase() === name.toLowerCase()) });
+const record = id => recordUi.open(id);
+function timelineVisit(id) {
+  dialog.close();
+  s.timeline = { ...defaultTimelineFilters };
+  openRecordPanels.add(id);
+  go("Timeline");
+  const summary = document.querySelector('[data-record-panel="' + CSS.escape(id) + '"] > summary');
+  summary?.focus({ preventScroll: true });
+  summary?.scrollIntoView({ block: "start" });
 }
 const sectionNames = ["Why I’m here", "What we tried", "What happened", "What I still need answered"];
 async function editBrief(id, keep = false) {
@@ -774,7 +1295,28 @@ function focus(id) {
   go("Health map");
   if (branches.has(id)) frameProblem();
 }
+const requestsUi = requestScreens({ api, modal, form, field, input, textarea, action, fmt, note, reload, today, dialog, state: () => db });
+const gatherUi = gatherScreens({ api, modal, iconButton, action, fmt, note, reload, dialog, state: () => db, confirmImport,
+  requestRecords: (ids) => { go("Records"); requestsUi.actions.recordRequests(ids); } });
+async function confirmImport(key) {
+  const p = await api("preview?key=" + encodeURIComponent(key));
+  go("Records", p.source);
+  modal(
+    "Confirm the patient",
+    form(
+      "confirm",
+      "<p>" + esc(p.name) + " · " + esc(p.dob || "Birth date unavailable") + " · " + p.count +
+        " source records</p><p>Workspace: " + esc(db.patient) +
+        '</p><label class="check"><input type="checkbox" required>These records belong to this workspace’s patient.</label><input type="hidden" name="key" value="' +
+        esc(key) + '">' + (db.gather && !db.gather.finished ? action("Not mine. Skip it", "gatherSkip", "", "textbtn", p.source).replace("<button", '<button type="button"') : ""),
+      "Import confirmed records",
+    ),
+  );
+}
+const paperUi = paperScreen({ modal, form, field, input, textarea, sourceField, problemSelect, dialog, fmt, state: () => db });
 async function act(a, v) {
+  if (Object.hasOwn(gatherUi.actions, a) && !db.demo) return gatherUi.actions[a](v);
+  if (Object.hasOwn(requestsUi.actions, a) && !db.demo) return requestsUi.actions[a](v);
   if (a === "close") {
     dialog.close();
     return;
@@ -785,8 +1327,7 @@ async function act(a, v) {
     return;
   }
   if (a === "page") return go(v);
-  if (a === "manageRecords") return manageRecords();
-  if (a === "recordImport") return importDetails(v);
+  if (a === "addData") return addData();
   if (a === "editRecordLinks") {
     s.editRecordLinks = !s.editRecordLinks;
     if (s.editRecordLinks) document.querySelectorAll(".unlinked-records").forEach(panel => openRecordPanels.add(panel.dataset.recordPanel));
@@ -794,14 +1335,20 @@ async function act(a, v) {
     document.querySelector('[data-act="editRecordLinks"]').focus({ preventScroll: true });
     return;
   }
+  if (a === "visitStory") return editVisitStory(v);
+  if (a === "visitAll") {
+    const panel = document.querySelector('[data-record-panel="' + CSS.escape("all-" + v) + '"]');
+    panel.open = true;
+    panel.querySelector("summary").focus({ preventScroll: true });
+    panel.scrollIntoView({ block: "nearest" });
+    return;
+  }
   if (a === "placeRecord") return placeRecord(v);
   if (a === "resetVisitPlacement") return saveVisitPlacement(v, "");
-  if (a === "recordSort") {
-    if (s.recordSort === v) return;
-    s.recordSort = v;
-    setRecordsUrl();
+  if (a === "clearTimeline") {
+    s.timeline = { ...defaultTimelineFilters };
     draw();
-    document.querySelector('.record-sorts [aria-pressed="true"]').focus({ preventScroll: true });
+    document.querySelector('[data-timeline-filter="problem"]').focus({ preventScroll: true });
     return;
   }
   if (a === "menu") {
@@ -828,10 +1375,44 @@ async function act(a, v) {
       (n.resolvedOn ? "<p>Clear the date to remove the resolved status.</p>" : ""), "Save"));
     return;
   }
+  if (a === "outlineToggle") return toggleOutline(Number(v));
+  if (a === "outline") {
+    const part = outlineParts()[Number(v)], group = root.querySelector('.outline [data-act="outline"][data-val="' + v + '"]').closest(".outline > ul > li");
+    const here = part.matches(".records-source") && group.querySelector("[aria-current]"), from = window.scrollY;
+    clickedPart = Number(v);
+    part.scrollIntoView();
+    followOutline();
+    // A click on the highlighted health system opens its list. It closes the list only when there was nowhere to scroll.
+    if (here && (!group.classList.contains("open") || Math.abs(window.scrollY - from) < 2)) toggleOutline(Number(v));
+    return;
+  }
   if (a === "integration") return requestIntegration();
+  if (a === "viewerMissing") return modal("Scan viewer not installed", "<p>Your scans are saved. To look at them, run <code>npm run viewer</code> in the throughline folder once, then reload this page.</p>");
+  if (a === "imaging" && !db.demo) return addScans();
+  if (a === "healthSystem" && !db.demo) return addHealthSystem();
+  if (a === "healthSystemAdd" || a === "healthSystemRemove") {
+    const [id, name] = a === "healthSystemAdd" ? JSON.parse(v) : [v];
+    await api(a === "healthSystemAdd" ? "health-system" : "health-system-remove", { id, name });
+    await reload();
+    if (a === "healthSystemRemove") return note("Health system removed.");
+    return modal(name + " added", "<p>Sign in to its portal to import your records.</p><div class=\"formactions\">" + action("Connect", "connect", "arrow", "btn primary", id) +
+      action("Add another", "healthSystem", "plus") + action("Later", "close", "", "textbtn") + "</div>");
+  }
   if (a === "outsideVisit") return outsideVisit();
   if (a === "entry") return entry();
   if (a === "record") return record(v);
+  if (a === "recordBack") return recordUi.back();
+  if (a === "reveal") {
+    const { file, together } = await api("show-file", { id: v });
+    const foot = dialog.querySelector(".rec-foot"), said = foot?.querySelector(".rec-saved") || document.createElement("p");
+    said.className = "meta rec-saved";
+    said.setAttribute("role", "status");
+    foot?.append(said);
+    said.textContent = together ? "Opened the folder. This record is inside " + file + ", with your others." : "Opened " + file + ".";
+    return;
+  }
+  if (a === "timelineVisit") return timelineVisit(v);
+  if (a === "moreCards") return moreCards(v);
   if (a === "brief") return editBrief(v);
   if (a === "share") return shareForm();
   if (a === "citation") {
@@ -908,53 +1489,8 @@ async function act(a, v) {
     modal("Linked history", mapHistory(v).map(row).join("") || "<p>No linked records yet.</p>");
     return;
   }
-  if (a === "link") {
-    modal(
-      "Link a record",
-      form(
-        "link",
-        '<input type="hidden" name="from" value="' + esc(v) + '">' +
-          field(
-            "to",
-            "Related record",
-            '<select required name="to">' + options(db.nodes.filter((n) => n.id !== v)) + "</select>",
-          ) +
-          field(
-            "label",
-            "Relationship",
-            '<select name="label"><option>my related record</option><option>discussed at</option><option>described in</option><option>investigated</option><option>tested for</option><option>prescribed for</option><option>effect considered</option><option>I noticed this after</option></select>',
-          ) +
-          field(
-            "evidence",
-            "Source for this connection",
-            '<select name="evidence"><option value="">My own observation</option>' + options(records()) +
-              "</select>",
-          ) + field("reason", "Why I linked these records", textarea("reason")),
-        "Save connection",
-      ),
-    );
-    return;
-  }
-  if (a === "scan") {
-    modal(
-      "Import paper record",
-      form(
-        "scan",
-        field("title", "Record title", input("title")) +
-          field("practice", "Practice or clinician", input("practice")) +
-          field("date", "Record date", input("date", today(), "date")) +
-          field(
-            "file",
-            "PDF, PNG or JPEG · up to 10 MB",
-            '<input type="file" accept=".pdf,.png,.jpg,.jpeg" required name="file">',
-          ) + field("text", "Source excerpt (optional)", textarea("text", "", false)) +
-          field("problem", "Related problem", problemSelect()),
-        "Import scan",
-      ),
-    );
-    return;
-  }
-  if (a === "workspace" || (a === "connect" && db.demo)) {
+  if (a === "scan") return paperUi.open();
+  if (a === "workspace" || (["connect", "healthSystem", "imaging", "recordRequests", "gather"].includes(a) && db.demo)) {
     modal(
       "Choose workspace",
       "<p>The sample workspace contains the fictional dizziness case. Your personal workspace stores your own records separately.</p>" +
@@ -986,18 +1522,22 @@ async function act(a, v) {
     s.timeline = { ...defaultTimelineFilters };
     s.page = null;
     s.recordSource = "";
-    s.recordSort = "date";
     s.editRecordLinks = false;
     openRecordPanels.clear();
     if (new URLSearchParams(location.search).has("source")) history.replaceState(null, "", "/");
     return reload();
   }
   if (a === "connect") {
+    if (!db.configured[v] && db.sandbox && db.sources[v].platform) {
+      modal("Practice systems only", "<p>This copy of throughline connects to the vendors’ test systems. " + esc(db.sources[v].name) +
+        " is a real hospital, so it needs the production setup.</p>");
+      return;
+    }
     if (!db.configured[v]) {
       modal(
         "Set up " + db.sources[v].name,
         "<p>Register a patient-facing public app with " + esc(db.sources[v].vendor) + ". Set <code>" +
-          v.toUpperCase() + "_CLIENT_ID</code> on the local server and restart it.</p><p>Callback: <code>" +
+          (db.sources[v].platform || v).toUpperCase() + "_CLIENT_ID</code> on the local server and restart it.</p><p>Callback: <code>" +
           esc(location.origin) +
           "/oauth/callback</code></p><p>See the project README for sandbox and production configuration.</p>",
       );
@@ -1036,7 +1576,7 @@ async function act(a, v) {
     const d = db.drafts.find((x) => x.id === v);
     modal(
       "Review private draft",
-      '<details><summary>Synthetic transcript</summary><p class="nodetext">' + esc(d.transcript) +
+      '<details>' + disclosure("Synthetic transcript") + '<p class="nodetext">' + esc(d.transcript) +
         "</p></details>" +
         form(
           "draft",
@@ -1117,6 +1657,15 @@ document.addEventListener("submit", async (e) => {
   const data = new FormData(f), b = Object.fromEntries(data);
   const k = f.dataset.form;
   try {
+    if (Object.hasOwn(requestsUi.submits, k)) return await requestsUi.submits[k](data);
+    if (k === "visitStory") {
+      const all = name => new FormData(e.target).getAll(name);
+      await api("visit-story", { ...b, problems: all("problem"), newProblems: [...all("newProblem"), b.ownProblem] });
+      dialog.close();
+      await reload();
+      document.querySelector('[data-act="visitStory"][data-val="' + CSS.escape("problem:" + b.visitId) + '"]')?.focus({ preventScroll: true });
+      return note("Saved to this visit.");
+    }
     if (k === "visitPlacement") return await saveVisitPlacement(b.recordId, b.visitId);
     if (k === "integration") { await api("integration",b); dialog.close(); await reload(); go("Records"); note("Request saved locally. Nothing was sent."); return; }
     if (k === "entry") {
@@ -1136,11 +1685,16 @@ document.addEventListener("submit", async (e) => {
       s.anchor = null;
       s.edge = null;
     }
+    if (k === "imaging") {
+      const uids = data.getAll("uid"), reports = data.getAll("report");
+      await api("imaging-save", { id: b.id, site: b.site, siteName: b.siteName, studies: data.getAll("pick").map(Number).map(i => ({ uid: uids[i], report: reports[i] })) });
+      scanImport = null;
+    }
     if (k === "resolution") {
       await api("resolution", b);
       if (b.date) s.showResolved = true;
     }
-    if (k === "link") await api("link", b);
+    if (k === "moveRecord") await api("record-move", b);
     if (k === "scan") {
       if (b.file.size > 10 * 1024 * 1024) throw Error("Choose a file under 10 MB.");
       const url = await new Promise((resolve, reject) => {
@@ -1183,7 +1737,10 @@ document.addEventListener("submit", async (e) => {
       return;
     }
     if (k === "draft") await api("draft-action", { ...b, action: submit?.value || "approve" });
-    if (k === "confirm") await api("confirm", { key: b.key });
+    if (k === "confirm" && (await api("confirm", { key: b.key })).gather) {
+      await reload();
+      return gatherUi.show();
+    }
     dialog.close();
     await reload();
     note(k === "draft" && submit?.value === "discard" ? "Draft discarded." : "Saved.");
@@ -1347,8 +1904,30 @@ function scrubYear(slider) {
   explorer.insertAdjacentHTML("beforeend", detail);
   bindMapDragging();
 }
+document.addEventListener("change", (e) => {
+  if (e.target.matches("[data-scanfiles]") && e.target.files.length) sendScans([...e.target.files]);
+});
+for (const type of ["dragover", "dragleave", "drop"]) document.addEventListener(type, (e) => {
+  const area = e.target.closest?.("[data-scandrop]");
+  if (!area) return;
+  e.preventDefault();
+  area.classList.toggle("over", type === "dragover");
+  if (type === "drop") droppedFiles(e.dataTransfer.items).then(sendScans).catch(() => note("That folder could not be read."));
+});
+dialog.addEventListener("close", dropScanImport);
+// A click outside the popup closes it, like its X. A press that started inside (selecting text, say) does not.
+let pressedInside = false;
+dialog.addEventListener("pointerdown", (e) => { pressedInside = e.target !== dialog || inPopup(e); });
+dialog.addEventListener("click", (e) => {
+  if (e.target === dialog && !pressedInside && !inPopup(e)) dialog.close();
+});
+function inPopup(e) {
+  const box = dialog.getBoundingClientRect();
+  return e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+}
 document.addEventListener("input", (e) => {
   if (e.target.id === "mapyear") return scrubYear(e.target);
+  if (e.target.id === "healthsystem") return findHealthSystems(e.target.value).catch((error) => note(error.message));
   if (e.target.id === "search") {
     s.search = e.target.value;
     document.querySelector("#results").innerHTML = journalRows();
@@ -1358,6 +1937,7 @@ document.addEventListener("input", (e) => {
     s.timeline[filter] = e.target.value;
     const result = timelineResults(records());
     document.querySelector("#timeline-count").textContent = result.summary;
+    document.querySelector("#timeline-clear").hidden = !timelineChanged();
     document.querySelector("#results").innerHTML = result.html;
   }
   if (e.target.name === "kind") document.querySelector("#notefields").hidden = e.target.value === "problem";
@@ -1593,6 +2173,14 @@ document.addEventListener("pointermove", (e) => {
 });
 document.addEventListener("pointerup", () => drag = null);
 document.addEventListener("pointercancel", () => drag = null);
+// Scroll bars show only while their own area is moving.
+const scrollTimers = new WeakMap();
+document.addEventListener("scroll", (e) => {
+  const area = e.target === document ? document.documentElement : e.target;
+  area.classList.add("scrolling");
+  clearTimeout(scrollTimers.get(area));
+  scrollTimers.set(area, setTimeout(() => area.classList.remove("scrolling"), 900));
+}, { capture: true, passive: true });
 matchMedia("(max-width: 700px)").addEventListener("change", (e) => {
   s.narrow = e.matches;
   s.anchor = null;
@@ -1600,30 +2188,19 @@ matchMedia("(max-width: 700px)").addEventListener("change", (e) => {
 });
 try {
   const q = new URLSearchParams(location.search);
-  const source = ["all", "epic", "athena", "journal", "paper"].find(key => key === q.get("source"));
+  const source = /^[\w-]+$/.exec(q.get("source") || "")?.[0];
   if (source) {
     s.page = "Records";
     s.recordSource = source === "all" ? "" : source;
-    s.recordSort = recordSorts.find(sort => sort.id === q.get("sort"))?.id || "date";
   }
   await reload();
   if (source && source !== "all") showRecordSource(source);
   if(q.has("wrapped")) await act("page","Wrapped");
-  if (q.has("import")) {
-    const key = q.get("import"), p = await api("preview?key=" + encodeURIComponent(key));
-    go("Records", p.source);
-    modal(
-      "Confirm the patient",
-      form(
-        "confirm",
-        "<p>" + esc(p.name) + " · " + esc(p.dob || "Birth date unavailable") + " · " + p.count +
-          " source records</p><p>Workspace: " + esc(db.patient) +
-          '</p><label class="check"><input type="checkbox" required>These records belong to this workspace’s patient.</label><input type="hidden" name="key" value="' +
-          esc(key) + '">',
-        "Import confirmed records",
-      ),
-    );
-  }
+  if (q.has("import")) await confirmImport(q.get("import"));
+  if (q.has("gather")) {
+    go("Records");
+    gatherUi.show();
+  } else if (db.gather?.items.some((item) => item.status === "importing")) gatherUi.follow();
   if (q.has("syncError")) note(q.get("syncError"));
   if (q.size) {
     if (s.page === "Records") setRecordsUrl();

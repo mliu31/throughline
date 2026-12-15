@@ -1,92 +1,88 @@
 # Throughline
 
-**One private place for your health history, across US health systems and the parts of your life no portal sees.**
+## Press release draft
 
-Your MRI report is in MyChart. A specialist’s plan is in another portal. The only copy of your physical therapist’s notes is a scanned PDF on your laptop. You remember the month you could sit through a movie again. None of the three records mentions it.
+### Throughline puts your medical history on your own computer
 
-Throughline starts by putting those records within reach. Over time, you can connect them to what you experienced, what you’re curious about, and what you decided. You can use it without an appointment on the calendar.
+Your MRI report is in MyChart. Your specialist's note is in another portal. Your Obsidian notes say when you could sit through a movie again. To see what changed, you have to open all three and piece the dates together yourself.
+
+Throughline brings those records together in one encrypted workspace. Connect UW Health and Campbell Clinic, then choose the health folder you want to read from Obsidian. Open the timeline to see what happened when. Open the graph to see how a test, visit, and note relate to the same problem. Both views open the source behind each record. Each source shows what it returned, when it last refreshed, and any known gaps.
+
+Throughline is a public-good project. The workspace opens offline, and you can take your records and original documents with you in a portable export.
+
+This draft uses the [Amazon Working Backwards press release and FAQ format](https://aws.amazon.com/executive-insights/content/product-management-at-amazon/).
+
+## Patient FAQ
+
+### What can I connect first?
+
+Start with UW Health through Epic, Campbell Clinic through athenahealth, and a folder you choose in your local Obsidian vault. Sign in at each provider's portal, confirm the chart it returns, and use **Refresh** to check for updates. Each connection shows its own status and coverage.
+
+Open a visit under **Records** to see its notes, measurements, conditions, medication orders, and reports. **Other records** includes records without a complete visit link. Each source groups its records by topic and shows which parts of an import were incomplete.
+
+### How do I find a record?
+
+The timeline opens by care date. Filter by problem, specialty, institution, or record type. A record can appear under more than one problem, and specialty can be unknown. A note dated "spring 2024" keeps that precision. Undated records stay visible under **Date unknown**. **Recently added** orders records by import date.
+
+The graph opens around the problem or record you select. It shows links from the source, such as a test attached to a visit, and links you confirm. The selected record stays open when you switch views. Both views open the same original document or source fields.
+
+### When do my Obsidian edits appear?
+
+After you unlock Throughline, choose a health folder such as **Mob's health** and confirm whose records it contains. Throughline scans that folder at unlock and picks up edits while the app is open and unlocked. **Refresh** runs the same check on demand. The first version reads Markdown and linked PDFs within the selected folder. Notes, filenames, and folders stay as you arranged them in Obsidian. If a file disappears, Throughline marks the source as missing and keeps the last imported copy until you remove it.
+
+### Can I recover my records on another computer?
+
+Create a passphrase-protected backup and restore it on a new installation. The backup includes original documents, source fields, dates, and links. A portable export includes the original files and a manifest in documented formats. Throughline shows when an export will contain readable medical records.
+
+## Implementation FAQ
+
+### What does each sign-in prove?
+
+Unlocking the desktop workspace grants access to the encrypted local copy. Each provider authenticates the portal account and returns the patient context authorized for this request. A proxy account can have access to a different patient's chart. Verify the returned Patient resource and ask the workspace owner to confirm the match before combining sources. Keep unexpected or ambiguous charts separate. [SMART patient context](https://hl7.org/fhir/smart-app-launch/scopes-and-launch-context.html)
+
+The Obsidian folder grant establishes which local files the user permits Throughline to read. The user confirms whose records the folder contains. Files with uncertain ownership stay out of the combined history pending review. [Obsidian file storage](https://obsidian.md/help/data-storage)
+
+### Where does the data flow?
+
+```mermaid
+flowchart LR
+    Patient[Patient] -->|Unlock workspace| Workspace
+    Epic[UW Health via Epic] -->|Patient-scoped records| SMART
+    Athena[Campbell Clinic via athenahealth] -->|Patient-scoped records| SMART
+    subgraph Device["Patient's computer"]
+        SMART[Read-only SMART adapter] --> Workspace[Encrypted workspace]
+        Vault[Selected Obsidian folder] -->|Read only| Import[Local file adapter]
+        Import --> Workspace
+        Workspace --> Timeline[Chronological timeline]
+        Workspace --> Graph[Problem graph]
+        Workspace --> Backup[Encrypted backup]
+    end
+```
+
+Use the system browser and each vendor's registered callback. Use authorization code with PKCE and request patient-scoped reads. Start with manual portal refresh and keep access tokens in memory. Record the resources and date range each source returns. Keep the last successful data readable if access expires or a refresh fails. [OAuth for native apps](https://datatracker.ietf.org/doc/html/rfc8252)
+
+### How are records stored and linked?
+
+Keep originals by source in one encrypted workspace. Identify portal resources by issuer, patient ID, resource type, and resource ID. Keep the care date, document date when available, and import date separate. Use a documented or patient-confirmed care date. Use file modification time to detect edits.
+
+Keep the patient's note and the clinician's record as distinct accounts. Link one record to multiple problems. Store specialty on the encounter when the source provides it and use it as a filter. A back pain history can include an orthopedic consult, a physical therapy note, and a patient journal entry. Each item keeps its own source in both views. Separate encounters on the same day keep separate source IDs.
+
+Use the existing Node adapters and D3 views. One local process owns the record store and grants the UI access after unlock. The first desktop target is Windows. Use a passphrase-unlocked SQLCipher store for source data, attachments, and search indexes. Keep the store in a private app data directory outside the vault and repository. Bind the portal callback to loopback. Keep source text out of logs, URLs, and plaintext temporary files. [SQLCipher storage and temporary files](https://www.zetetic.net/sqlcipher/design/)
+
+Use file changes to trigger a local rescan. Rescan at unlock and when file watching fails. Resolve paths and check that each file and attachment stays within the selected folder, including links and junctions. Use file fingerprints to skip unchanged content and update existing entries. Removing a folder grant stops future reads. The user can remove the imported copies separately.
+
+### What is the build sequence?
+
+1. **Verify both portal connections.** Epic returned a synthetic patient chart in an authenticated sandbox import. Complete the medication check and an authenticated athenahealth preview import. Check patient identity, pagination, and an attachment where supported. Keep distinct sandbox patients in separate workspaces. [Current connection evidence](./RUNNING.md#connection-evidence)
+2. **Build the encrypted workspace and Obsidian adapter.** Use a synthetic vault while vendor registration is pending. Test unlock, folder consent, edit detection, path boundaries, and encrypted backup and restore. Check that a locked workspace withholds originals, indexes, and attachments. Finish these checks before importing real records.
+3. **Connect both views to the same records.** Show a dated file, an undated file, a source-linked encounter, and a record that belongs to two problems. Switch views with that record selected and open the same evidence. Repeat imports, interrupt a portal refresh, and check that the previous records stay readable. Verify that a file edit updates the existing entry.
+4. **Run the first production import.** Confirm the same patient's chart at both providers and add the chosen Obsidian folder. Reconcile the returned records against each source, reopen both views offline, and restore the encrypted backup on a fresh installation. Check that the restored file hashes, links, and dates match.
+
+The MVP ends with those three sources, both views, and a verified restore. MedGemma, additional providers, imaging files, and external sharing follow the MVP.
 
 ## Run the local prototype
 
-With Node.js 22 or later, run `npm ci` followed by `npm start`. Open [the health map](http://localhost:5173) or [Throughline Wrapped](http://localhost:5173/?wrapped). The app starts with fictional records and stores workspace data on the local machine. Run `npm test` to check the prototype.
-
-See [setup and connection instructions](./RUNNING.md) for the personal workspace, scan imports, SMART configuration, and sharing. The v0.5 spec below describes the planned records homepage. The current prototype opens on the map.
-
-## First milestone · Open one homepage and find all three records
-
-You don’t have to organize your history before you can see it. On an empty homepage, choose **Connect Epic**, **Connect athenahealth**, or **Add PDFs**. Start anywhere. As soon as one source returns something, you can open it.
-
-### What home looks like after an import
-
-**All records** · Search titles and available text · Filter by date, source, or type
-
-| Care date | Record | Source | Open |
-| --- | --- | --- | --- |
-| Jun 18, 2025 | Lumbar MRI | UW Health · Epic | Radiology report · images not saved |
-| May 9, 2025 | Follow-up for back pain | Specialist · athenahealth | Visit and linked note |
-| Spring 2024 | Physical therapy discharge summary | Local PDF · 4 pages | Original scan · date supplied by me |
-| Date unknown | Intake form | Local PDF · 2 pages | Original scan · add date |
-
-A compact source list sits above the records. It shows the organization, date range returned, last successful sync, and any gaps. A PDF shows when you added it. **Recently added** shows a scan added today even if the care happened in 2018. Switch back to care dates and it belongs in 2018.
-
-Open any row to read the original document or inspect the source fields for a structured result. Keep your search and scroll position when you close it. An undated scan remains visible. A report without images says so. A source that failed to load never looks like an empty medical history.
-
-### What each action does
-
-**Connect a portal.** Choose the organization and sign in on its own site. Use patient-authorized, read-only SMART on FHIR. Confirm that each account belongs to the same person before combining records. If identity is unclear, keep that import separate. Throughline never collects portal passwords.
-
-Request the minimum patient access needed for identity, encounters, conditions, medications, observations, diagnostic reports, and clinical documents with their attachments. Follow pagination, show what the organization allowed, and identify missing sections. A linked account in MyChart does not guarantee access to outside records. Show only what the connection actually returned.
-
-**Add PDFs.** Choose one or more files from the computer. Keep a local copy of the original bytes and open to any page. Extract existing text locally. A scan with no text opens immediately and remains searchable by title, practice, and date. Let the patient correct those fields without changing the original. Make OCR optional later. Mark unreadable or locked files individually and keep the rest of the batch.
-
-**Refresh.** Start with a manual refresh per organization. Keep the last good data through timeouts, expired access, or partial results. Match records by source, patient, resource type, and source ID. Detect identical PDFs by file hash. If a PDF might describe a portal visit, offer to link them. Never merge on date alone or count a document as another visit.
-
-### When the milestone is done
-
-1. With no portal connected, import a text PDF and a scanned PDF, reload, and open both offline. Find a phrase in the text PDF and a page in the scan. No document content leaves the device.
-2. Connect each vendor separately with an authorized test patient. Verify the returned records against that patient’s sandbox chart. Exercise pagination and an attachment where available. Record any unsupported reads. Fixtures stay labeled and cannot pass this check.
-3. Combine both sources with the PDFs. Repeat the imports. A changed report updates its existing entry, duplicate files add no rows, and distinct same-day visits remain separate.
-4. Interrupt one sync. The homepage identifies the missing data, keeps the previous results readable, and lets the patient retry that source alone.
-5. Export and restore the workspace in a fresh browser profile. Verify the original PDF hashes, source links, and dates. A corrupt backup cannot overwrite a good workspace.
-
-The first browser build uses synthetic PDFs and vendor test accounts. Until authorization works, use clearly labeled sample records to test the homepage. Keep records and search indexes in the browser. Portal authorization and reads contact the selected health system. No Throughline server receives the chart. If a vendor blocks direct browser access, document that limitation and keep the fixture label. Real records require the [privacy checks below](#research-and-implementation-notes).
-
-## What to reuse
-
-The prototype uses D3 for the map. The libraries below are candidates for the records homepage and later work.
-
-| Project | Decision | First check |
-| --- | --- | --- |
-| [SMART JS Client](https://github.com/smart-on-fhir/client-js) · Apache-2.0 | Reuse for SMART discovery, authorization code with PKCE, and patient-scoped FHIR requests. Keep registration and endpoint configuration per vendor. | Exercise the [client API](https://docs.smarthealthit.org/client-js/api.html) against both sandboxes. Never embed a client secret. |
-| [Mozilla PDF.js](https://github.com/mozilla/pdf.js) · Apache-2.0 | Bundle the viewer and worker locally. Render scans and extract embedded text. | Open a multipage scan offline with external requests blocked. |
-| [Dexie.js](https://github.com/dexie/Dexie.js) · Apache-2.0 | Use the local IndexedDB library for records, PDF blobs, and import state. Leave cloud sync disabled. | Simulate a quota failure and restore the previous workspace. |
-| [Fasten OnPrem](https://github.com/fastenhealth/fasten-onprem) · GPL-3.0 | Study its multi-provider record organization and import flow. Use as a reference. | Compare its self-hosted design with the browser-only constraint before considering any code reuse. |
-| [Tesseract.js](https://github.com/naptha/tesseract.js) · Apache-2.0 | Later, test local OCR on page images rendered by PDF.js. | Compare the text with the original page. Never turn uncertain handwriting into a confirmed clinical fact. |
-| [OHIF Viewer](https://github.com/OHIF/Viewers) · MIT | Later, evaluate its study viewer and DICOMweb support. | Verify local loading, offline navigation, and original-file export before adopting it. |
-
-Before shipping, pin reviewed versions, check dependencies and notices, and verify network behavior. Keep vendor credentials, patient files, and real responses out of the repository.
-
-## What has been tested
-
-The prototype uses fictional records for the dizziness case. Its test suite covers local workflows and simulated SMART connections. The December 3 handoff documents the vendor checks below. **No authenticated vendor sandbox chart import has been verified.**
-
-| Source | Evidence so far | Still unverified |
-| --- | --- | --- |
-| [Epic](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps) | Public SMART discovery and local mock reads, including repeat imports | Patient grant and authenticated sandbox read |
-| [Oracle Health Millennium](https://docs.oracle.com/en/industries/health/millennium-platform-apis/build-smart-on-fhir-apps/) | Later connector. The fictional case uses sample data. | No Oracle-specific fixture test or sandbox result documented |
-| [athenahealth](https://docs.athenahealth.com/api/guides/authorize-endpoint) | Discovery, preview sign-in screen, and local mock reads | Completed patient authorization and chart read |
-
-Epic and athenahealth come first. Oracle Health Millennium follows later. Track discovery, sign-in, patient authorization, and a successful chart read separately for each organization.
-
-## Where this leads
-
-The first homepage answers **“What do I have, and what’s missing?”** The graph will let you ask two more questions of those same records.
-
-> What’s been happening in this part of my body?
->
-> What’s the whole history of this problem?
-
-Keep **All records** available beside the map. Both views open the same source. No one has to classify a PDF by body system or accept an AI interpretation to find it. The graph, research assistant, imaging viewer, Year in Review, and sharing below are later work.
+With Node.js 22.13 or later, run `npm ci` followed by `npm start`. Open [the health map](http://localhost:5173) or [Throughline Wrapped](http://localhost:5173/?wrapped). Run `npm test` to check the prototype with fictional records and mocked portal connections. The prototype stores JSON and scan files on disk. See the [setup and connection instructions](./RUNNING.md) for existing prototype workflows.
 
 ## Keep the images behind the report
 
@@ -111,7 +107,7 @@ For the installed app, import original DICOM folders or archives into encrypted 
 
 Save that sentence. You don’t need a diagnosis, a body system, or even an exact start date. Add what you remember about breakfast. That’s the first point on your map.
 
-The map on the homepage is an interactive graph in the spirit of Obsidian. It opens on a small neighborhood of labeled connections. As records arrive, you can follow the same history in two directions.
+The problem graph is an interactive map in the spirit of Obsidian. It opens on a small neighborhood of labeled connections. As records arrive, you can follow the same history in two directions.
 
 | Start in | Follow the map |
 | --- | --- |
@@ -214,7 +210,7 @@ That July entry should be visible the next time you ask about your back. The app
 
 - **A paper chart arrives.** Attach a scan and check the transcription against the page. Two dated gym PT visits and a duplicate scan add two visits. The new dates may change the commute hypothesis. Show exactly what changed and let the patient revisit it.
 - **A portal catches up.** Link a private note written after a visit to the encounter that arrived later. Keep the original account, whether the problem improved, and whether you’d see that clinician again. Feedback stays private.
-- **A source is missing.** Show each practice’s coverage, last successful sync, and gaps. Distinguish an empty search from a disconnected practice or partial import. Draft a paper request and track the reply. At the bottom of Sources, **Request integration** accepts either a practice or an EHR name. The study saves it locally and says “Nothing sent.”
+- **A source is missing.** Show each practice’s coverage, last successful sync, and gaps. Distinguish an empty search from a disconnected practice or partial import. Draft a paper request and track the reply. When a search for a health system finds nothing, **Can’t find yours?** accepts either a practice or an EHR name. The study saves it locally and says “Nothing sent.”
 - **A year passes.** Open **Year in Review** for a scrollable recap or a quiet list. Explore completed visits by specialty, tap a count to see its visits, and choose your own milestones. “I sat through a movie again” can belong here even if no clinician heard about it. Mark partial years. Fewer appointments alone say nothing about recovery.
 
 ## When you want another person involved
@@ -287,17 +283,9 @@ Keep event date, note date, and import date separate. Store approximate dates at
 
 Count each distinct completed encounter once in its service year. Include confirmed manual visits. Two separate visits on the same date count twice. Exclude cancellations and unconfirmed plans. Group by primary specialty with an Unknown category. Each total opens its visits.
 
-### What stays in the browser
-
-Serve bundled assets on a dedicated site without analytics. Use IndexedDB for records and attachments. Keep only preferences in localStorage. The host can see page requests and change the code it serves.
-
-Test offline use after page load. Verify that no test marker leaves the browser or enters logs or URLs. Warn about eviction and private sessions. Preserve the last good copy on quota failure. Restore a versioned backup in a fresh profile. Reject corrupt backups before writing. Reset clears all local data, including indexes.
-
-[MDN on quotas and eviction](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria) · [MDN on IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
-
 ### What blocks real records
 
-For desktop, encrypt local data, protect keys with the operating system, and sign updates. Preserve original files, Obsidian links, and page references. Test device loss, hostile imports, recovery, deletion, and patient separation. Review clinical guidance, HIPAA, FTC, state privacy, and medical software obligations against actual data flows.
+For desktop, verify workspace unlock and encrypted backup restore. Sign app updates. Preserve original files, Obsidian links, and page references. Test device loss, hostile imports, recovery, deletion, and patient separation. Review clinical guidance, HIPAA, FTC, state privacy, and medical software obligations against actual data flows.
 
 [HHS patient-directed access](https://www.hhs.gov/hipaa/for-professionals/faq/does-hipaa-require-a-covered-entity-to-enter-into-a-business-associate-agreement.html) · [FTC health app tool](https://www.ftc.gov/business-guidance/resources/mobile-health-apps-interactive-tool) · [Washington privacy guidance](https://www.atg.wa.gov/protecting-washingtonians-personal-health-data-and-privacy)
 

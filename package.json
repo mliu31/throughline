@@ -5,12 +5,24 @@
   "scripts": {
     "start": "node server.mjs",
     "dev": "node server.mjs",
+    "directory": "node directory.mjs",
+    "viewer": "node viewer.mjs",
+    "postinstall": "node viewer.mjs || exit 0",
     "test": "node --test tests.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.13"
   },
   "dependencies": {
-    "d3": "^7.9.2"
+    "@napi-rs/canvas": "1.2.1",
+    "@tesseract.js-data/eng": "1.0.0",
+    "d3": "^7.9.2",
+    "dcmjs": "0.53.6",
+    "dejavu-fonts-ttf": "2.37.3",
+    "nodemailer": "10.6.2",
+    "pdfjs-dist": "6.5.438",
+    "pdfkit": "0.21.0",
+    "tesseract.js-core": "7.0.0",
+    "yauzl": "3.4.0"
   }
 }

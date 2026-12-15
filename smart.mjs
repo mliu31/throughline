@@ -1,18 +1,52 @@
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
-import { edge, normalize, rtypes, sandboxSourceNames, vendors } from "./model.mjs";
+import { connectionId } from "./directory.mjs";
+import { chartTypes, edge, normalize, rtypes, sandboxSourceNames, vendors } from "./model.mjs";
 const states = new Map(), previews = new Map();
+// Epic needs a category, or a document type, on most searches. Each value comes from its API specification.
+const epicSearches = {
+  Observation: ["vital-signs", "laboratory", "imaging", "genomics", "social-history", "survey", "functional-mental-status",
+    "obstetrics-gynecology", "external-results", "external-vital-signs"],
+  Condition: ["problem-list-item", "encounter-diagnosis", "medical-history", "reason-for-visit", "health-concern", "infection",
+    "genomics", "external-problem-list-item", "external-encounter-diagnosis"],
+  DiagnosticReport: ["LAB", "RAD", "LP29708-2", "LP7839-6", "external-diagnosticreport"],
+  DocumentReference: ["clinical-note", "type=11502-2", "imaging-result", "external-clinical-note", "document-information",
+    "correspondence"],
+  CarePlan: ["38717003", "734163000", "736271009"],
+};
+// Epic sends an app to every hospital on its own only when all of its APIs are on the USCDI v3 list. The production
+// registration leaves these out, so a real hospital is never asked for them. The sandbox keeps them for testing.
+// https://fhir.epic.com/Documentation?docId=patientfacingfhirapps
+const beyondStandard = {
+  types: ["FamilyMemberHistory", "QuestionnaireResponse", "Appointment"],
+  searches: {
+    Observation: ["genomics", "functional-mental-status", "obstetrics-gynecology"],
+    Condition: ["medical-history", "reason-for-visit", "infection", "genomics"],
+    DocumentReference: ["imaging-result", "document-information", "correspondence"],
+    CarePlan: ["736271009"],
+  },
+};
+// Parameters a vendor refuses to search without. athenahealth needs the kind of medication record, so every kind is asked for.
+const required = {
+  athena: { MedicationRequest: "intent=proposal,plan,order,original-order,reflex-order,filler-order,instance-order,option" },
+};
+const searchesFor = (sandbox) => sandbox ? epicSearches : Object.fromEntries(Object.entries(epicSearches)
+  .map(([type, searches]) => [type, searches.filter((search) => !beyondStandard.searches[type]?.includes(search))]));
 const nonce = () => randomBytes(32).toString("base64url");
-export function configuration(key) {
-  if (!Object.hasOwn(vendors, key)) throw Error("Unknown EHR source.");
-  const prefix = key.toUpperCase();
+// One registration with a vendor covers every hospital that uses it. A source from the directory names its platform.
+export function configuration(key, source) {
+  const platform = source?.platform || key;
+  if (!Object.hasOwn(vendors, platform)) throw Error("Unknown EHR source.");
+  const prefix = platform.toUpperCase();
   const sandbox = process.env.SMART_ENV === "sandbox";
   const bases = {
     athena: "https://api.preview.platform.athenahealth.com/fhir/r4",
     epic: "https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4",
   };
   return {
-    issuer: sandbox ? bases[key] : vendors[key].issuer,
-    client: process.env[prefix + "_CLIENT_ID"],
+    platform,
+    issuer: source?.platform ? source.issuer : sandbox ? bases[platform] : vendors[platform].issuer,
+    // A sandbox registration is not valid at a real hospital.
+    client: sandbox && source?.platform ? undefined : process.env[prefix + "_CLIENT_ID"],
     sandbox,
   };
 }
@@ -23,9 +57,34 @@ function secure(value) {
   }
   return url;
 }
+// A FHIR server can say why it refused. Keep its words, so a gap can be explained.
+async function statedReason(res) {
+  return outcomeText(await res.text().then(JSON.parse).catch(() => null));
+}
+// The words, then the server's own error numbers. The numbers tell causes apart that share the same words.
+function outcomeText(body, limit = 300) {
+  if (body?.resourceType !== "OperationOutcome") return "";
+  return [...new Set((body.issue || []).map((issue) => {
+    const codes = (issue.details?.coding || []).map(({ code }) => code).filter(Boolean).join(", ");
+    // "Client not authorized for…" names what was left out, so it beats the general sentence.
+    const named = /not authorized for /.test(issue.diagnostics || "") && issue.diagnostics;
+    return [named || issue.details?.text || issue.diagnostics || issue.details?.coding?.[0]?.display, codes && "(code " + codes + ")"].filter(Boolean).join(" ");
+  }).filter(Boolean))].join(" ").slice(0, limit);
+}
+// A busy server says so with 429, a 5xx, or a 400 it calls transient. Wait and ask again, twice at most.
+async function patiently(read) {
+  for (const wait of [1000, 3000, 0]) {
+    const res = await read();
+    if (res.ok || !wait) return res;
+    const busy = [429, 500, 502, 503, 504].includes(res.status) || (res.status === 400 && /transient/i.test(await statedReason(res.clone())));
+    if (!busy) return res;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+  }
+}
 async function request(url, options = {}) {
-  const res = await fetch(secure(url), { ...options, redirect: "error", signal: AbortSignal.timeout(25000) });
-  if (!res.ok) throw Object.assign(Error("EHR returned HTTP " + res.status), { status: res.status });
+  const send = () => fetch(secure(url), { ...options, redirect: "error", signal: AbortSignal.timeout(25000) });
+  const res = options.method === "POST" ? await send() : await patiently(send);
+  if (!res.ok) throw Object.assign(Error("EHR returned HTTP " + res.status), { status: res.status, reason: await statedReason(res) });
   return res.json();
 }
 function remember(store, value) {
@@ -42,9 +101,10 @@ function consume(store, key, session) {
   store.delete(key);
   return item;
 }
-export async function begin(key, session, redirect) {
-  const { client, issuer, sandbox } = configuration(key);
+export async function begin(sourceKey, session, redirect, source) {
+  const { platform: key, client, issuer, sandbox } = configuration(sourceKey, source);
   if (!client) {
+    if (sandbox && source?.platform) throw Error("This copy of throughline uses practice systems. Real hospitals need the production setup.");
     throw Error(
       "Register a patient-facing public client and set " + key.toUpperCase() +
         "_CLIENT_ID before connecting.",
@@ -57,17 +117,21 @@ export async function begin(key, session, redirect) {
     token = secure(conf.token_endpoint).href,
     verifier = nonce();
   const oidNonce = nonce();
-  const defaultReads = ["Patient", "Binary", ...Object.keys(rtypes).filter((type) => type !== "ServiceRequest")];
+  const epicCharts = Object.keys(chartTypes).filter((type) => sandbox || !beyondStandard.types.includes(type));
+  const defaultReads = ["Patient", "Binary", ...(key === "epic" ? ["Media", ...Object.keys(rtypes), ...epicCharts]
+    : Object.keys(rtypes).filter((type) => type !== "ServiceRequest"))];
   const scopes = (process.env[key.toUpperCase() + "_SCOPES"] ||
     ["launch/patient", ...defaultReads.map((type) => `patient/${type}.read`)].join(" ")).trim().split(/\s+/);
-  const supportedReads = new Set([...defaultReads, "ServiceRequest"]);
+  const supportedReads = new Set([...defaultReads, "ServiceRequest", ...Object.keys(chartTypes)]);
   const patientRead = (scope) => /^patient\/([A-Za-z]+)\.(read|r|rs)$/.exec(scope)?.[1];
   if (key === "athena" && !scopes.includes("openid")) scopes.push("openid");
   if (scopes.some((scope) => scope !== "launch/patient" && !(key === "athena" && scope === "openid") &&
     !supportedReads.has(patientRead(scope)))) throw Error("Only patient read scopes are supported.");
-  const serviceRequests = scopes.some((scope) => patientRead(scope) === "ServiceRequest");
+  const requested = new Set(scopes.map(patientRead));
+  const serviceRequests = requested.has("ServiceRequest");
+  const charts = Object.keys(chartTypes).filter((type) => key === "epic" ? epicCharts.includes(type) : requested.has(type));
   const state = remember(states, {
-    key, session, redirect, client, issuer, token, verifier, oidNonce, sandbox, serviceRequests,
+    key, sourceKey, name: source?.name || vendors[key].name, session, redirect, client, issuer, token, verifier, oidNonce, sandbox, serviceRequests, charts,
     jwks: conf.jwks_uri, oidIssuer: conf.issuer,
   });
   if (key === "athena") auth.searchParams.set("nonce", oidNonce);
@@ -89,16 +153,18 @@ export function localRef(reference, issuer) {
   if (!reference) return "";
   const url = URL.parse(reference, issuer + "/");
   if (!url) return "";
-  const bases = issuer === vendors.athena.issuer
+  const bases = issuer.startsWith("https://api.platform.athenahealth.com/")
     ? [issuer, "https://api.platform.athenahealth.com/fhir/r4"]
     : [issuer];
   const base = bases.find((b) => url.href.startsWith(b + "/"));
   return base ? url.href.slice(base.length + 1) : "";
 }
+// FHIR allows 64 characters in an ID. Epic sends longer ones.
+const resourceId = /^[A-Za-z0-9.-]{1,256}$/;
 export function resourceReference(reference, issuer, type) {
-  const ref = localRef(reference, issuer).replace(/\/_history\/[A-Za-z0-9.-]{1,64}$/, "");
+  const ref = localRef(reference, issuer).replace(/\/_history\/[A-Za-z0-9.-]+$/, "");
   const [resourceType, id, extra] = ref.split("/");
-  return resourceType === type && extra === undefined && /^[A-Za-z0-9.-]{1,64}$/.test(id || "") ? ref : "";
+  return resourceType === type && extra === undefined && resourceId.test(id || "") ? ref : "";
 }
 function typedReferences(refs, issuer, type) {
   const matches = new Map();
@@ -112,37 +178,68 @@ function typedReferences(refs, issuer, type) {
 }
 export function encounterReferences(resource, issuer) {
   const refs = resource?.resourceType === "DocumentReference" ? resource.context?.encounter || [] : [];
-  return typedReferences([...refs, resource?.encounter], issuer, "Encounter");
+  return typedReferences([...refs, resource?.encounter, resource?.context], issuer, "Encounter");
 }
+// Allergies, vaccines and devices name the patient in another field. Appointments list them as a participant.
+function belongsTo(resource, issuer, pid) {
+  const named = [resource.subject, resource.patient].filter(Boolean);
+  const people = named.length ? named : (resource.participant || []).map((entry) => entry.actor)
+    .filter((actor) => resourceReference(actor?.reference, issuer, "Patient"));
+  return people.length > 0 && people.every((entry) => resourceReference(entry.reference, issuer, "Patient") === "Patient/" + pid);
+}
+export function resultReferences(resource, issuer) {
+  return typedReferences(resource?.resourceType === "DiagnosticReport" ? resource.result || [] : [], issuer, "Observation");
+}
+// A panel names the findings inside it. Read those too.
+const findingReferences = (resource, issuer) => [...resultReferences(resource, issuer),
+  ...typedReferences(resource?.resourceType === "Observation" ? resource.hasMember || [] : [], issuer, "Observation")];
 export function serviceRequestReferences(resource, issuer) {
   const type = resource?.resourceType;
   const refs = type === "DocumentReference" ? resource.context?.related || [] :
     ["DiagnosticReport", "Observation", "Encounter"].includes(type) ? resource.basedOn || [] : [];
   return typedReferences(refs, issuer, "ServiceRequest");
 }
-async function readAttachments(r, issuer, headers, budget) {
+async function readAttachments(r, issuer, headers, budget, pid) {
   const attachments = [];
   const report = r.resourceType === "DiagnosticReport";
-  for (const a of report ? r.presentedForm || [] : (r.content || []).map((c) => c.attachment)) {
+  const images = report ? typedReferences((r.media || []).map((entry) => entry.link), issuer, "Media") : [];
+  for (let a of [...(report ? r.presentedForm || [] : (r.content || []).map((c) => c.attachment)), ...images]) {
     if (!a) continue;
     const item = {
-      title: a.title || (report ? "Report" : "Clinical document"),
+      title: a.title || a.display || (a.reference ? "Study image" : report ? "Report" : "Clinical document"),
       contentType: a.contentType || "application/octet-stream",
     };
     try {
       let bytes;
+      if (a.reference) {
+        const media = await request(issuer + "/" + a.reference, { headers });
+        // Epic's study images carry no patient. They are reached only through this patient's own report.
+        if (media.resourceType !== "Media" || (media.subject && !belongsTo(media, issuer, pid)) || !media.content) {
+          throw Error("Study image unavailable");
+        }
+        a = media.content;
+        item.title = a.title || item.title;
+        item.contentType = a.contentType || item.contentType;
+      }
       if (a.data) bytes = Buffer.from(a.data, "base64");
-      else {
+      else if (!a.url) {
+        // Neither the file nor a link came. The source may say why with a standard "data absent" code.
+        const absent = [...a._data?.extension || [], ...a.extension || []]
+          .find((x) => x.url === "http://hl7.org/fhir/StructureDefinition/data-absent-reason")?.valueCode;
+        item.absent = true;
+        throw Error("The source sent no file" + (absent ? ". Its stated reason: " + absent : " and no link to one"));
+      } else {
         const u = new URL(a.url, issuer + "/");
         if (!localRef(u, issuer).startsWith("Binary/")) {
           throw Error("External attachment was not retrieved");
         }
-        const res = await fetch(secure(u), {
-          headers: { ...headers, Accept: item.contentType },
-          redirect: "error",
-          signal: AbortSignal.timeout(20000),
+        const read = (accept) => fetch(secure(u), {
+          headers: { ...headers, Accept: accept }, redirect: "error", signal: AbortSignal.timeout(20000),
         });
-        if (!res.ok) throw Error("Attachment returned HTTP " + res.status);
+        let res = await patiently(() => read(item.contentType));
+        // Some files are served only inside a FHIR Binary, not as raw bytes.
+        if ([400, 406, 415].includes(res.status)) res = await read("application/fhir+json");
+        if (!res.ok) throw Error(["Attachment returned HTTP " + res.status, await statedReason(res)].filter(Boolean).join(": "));
         const chunks = [];
         let size = 0;
         for await (const chunk of res.body) {
@@ -188,9 +285,12 @@ export async function receive(query, session) {
     }),
   });
   const pid = grant.patient;
-  if (!/^[A-Za-z0-9.-]{1,64}$/.test(pid || "") || !grant.access_token) {
+  if (!resourceId.test(pid || "") || !grant.access_token) {
     throw Error("No patient context was granted.");
   }
+  // What the source allowed. It tells an API that is off apart from a record the source holds back.
+  const granted = typeof grant.scope === "string" ? [...new Set(grant.scope.split(/\s+/)
+    .map((scope) => /^patient\/([A-Za-z]+)\.(read|[cu]?rs?)\b/i.exec(scope)?.[1]).filter(Boolean))] : undefined;
   if (s.key === "athena") {
     const parts = String(grant.id_token || "").split(".");
     if (parts.length !== 3) throw Error("Missing identity token.");
@@ -213,8 +313,10 @@ export async function receive(query, session) {
       claims.iss !== s.oidIssuer || claims.nonce !== s.oidNonce || ![claims.aud].flat().includes(s.client) ||
       !(claims.exp > Date.now() / 1000) || (claims.azp && claims.azp !== s.client)
     ) throw Error("Invalid identity token context.");
-    if (!s.sandbox && !/^a-1366\.E-[a-zA-Z0-9.-]+$/.test(pid)) {
-      throw Error("Select the Campbell Clinic patient chart in athenahealth.");
+    // athenahealth puts the practice number in its address and in each patient ID. They must agree.
+    const practice = /\/(\d+)\/brand\//.exec(s.issuer)?.[1];
+    if (!s.sandbox && !(practice && pid.startsWith("a-" + practice + ".E-"))) {
+      throw Error("Select the " + s.name + " patient chart in athenahealth.");
     }
   }
   const headers = { Authorization: "Bearer " + grant.access_token, Accept: "application/fhir+json" };
@@ -222,17 +324,10 @@ export async function receive(query, session) {
   if (patient.id !== pid || patient.resourceType !== "Patient") throw Error("Patient context mismatch.");
   const name = patient.name?.[0],
     display = name?.text || [...(name?.given || []), name?.family].filter(Boolean).join(" ") || pid;
-  const prefix = s.key + "-" + createHash("sha256").update(s.issuer).digest("hex").slice(0, 14);
-  const records = new Map(), coverage = {}, links = [], budget = { remaining: 50 * 1024 * 1024 };
-  const categories = s.key === "epic"
-    ? {
-      Observation: ["vital-signs", "laboratory"],
-      Condition: ["problem-list-item", "encounter-diagnosis", "medical-history", "reason-for-visit"],
-      DocumentReference: ["clinical-note"],
-      DiagnosticReport: ["LAB", "RAD"],
-    }
-    : {};
-  const searchTypes = Object.keys(rtypes).filter((type) => type !== "ServiceRequest" || s.serviceRequests);
+  const prefix = connectionId(s.key, s.issuer);
+  const records = new Map(), coverage = {}, refusals = {}, notices = {}, links = [], budget = { remaining: 50 * 1024 * 1024 };
+  const categories = s.key === "epic" ? searchesFor(s.sandbox) : {};
+  const searchTypes = [...Object.keys(rtypes).filter((type) => type !== "ServiceRequest" || s.serviceRequests), ...s.charts];
   if (!s.serviceRequests) coverage.ServiceRequest = "0 retrieved · incomplete (order and referral access not configured)";
   const searches = searchTypes.flatMap((type) =>
     (categories[type] || [""]).map((category) => ({ type, category }))
@@ -240,8 +335,9 @@ export async function receive(query, session) {
   for (const { type: t, category } of searches) {
     const label = category ? t + " · " + category : t;
     let url = s.issuer + "/" + t + "?patient=" + encodeURIComponent(pid) +
-        (category ? "&category=" + encodeURIComponent(category) : ""),
-      count = 0;
+        (category.startsWith("type=") ? "&" + category : category ? "&category=" + encodeURIComponent(category) : "") +
+        (required[s.key]?.[t] ? "&" + required[s.key][t] : ""),
+      count = 0, skipped = 0;
     const seen = new Set();
     try {
       while (url) {
@@ -254,58 +350,69 @@ export async function receive(query, session) {
         if (bundle.resourceType !== "Bundle") throw Error("Expected a search bundle");
         for (const entry of bundle.entry || []) {
           const r = entry.resource;
+          // A search can succeed and still say it left something out.
+          const notice = outcomeText(r, 4000);
+          if (notice) notices[label] = [...new Set([...notices[label] || [], notice])];
           if (!r || r.resourceType !== t) continue;
-          if (resourceReference(r.subject?.reference, s.issuer, "Patient") !== "Patient/" + pid) continue;
-          const n = normalize(r, s.key, prefix);
-          if (!n) continue;
-          // Epic can return one report under several categories. Download its files once.
-          if (t === "DiagnosticReport" && r.presentedForm?.length) {
-            n.attachments = records.get(n.id)?.attachments || await readAttachments(r, s.issuer, headers, budget);
+          const n = belongsTo(r, s.issuer, pid) && normalize(r, s.sourceKey, prefix);
+          if (!n) {
+            skipped++;
+            continue;
+          }
+          // Epic can return one report or document under several categories. Download its files once.
+          if (t === "DiagnosticReport" && (r.presentedForm?.length || r.media?.length)) {
+            n.attachments = records.get(n.id)?.attachments || await readAttachments(r, s.issuer, headers, budget, pid);
           }
           if (t === "DocumentReference") {
-            n.attachments = await readAttachments(r, s.issuer, headers, budget);
+            n.attachments = records.get(n.id)?.attachments || await readAttachments(r, s.issuer, headers, budget, pid);
             const plain = n.attachments.find((a) => a.available && a.contentType.startsWith("text/plain"));
             if (plain) n.text = Buffer.from(plain.data, "base64").toString("utf8");
           }
+          n.searches = [...new Set([...records.get(n.id)?.searches || [], label])];
           records.set(n.id, n);
           count++;
         }
         const href = bundle.link?.find((l) => l.relation === "next")?.url;
         url = href ? new URL(href, url).href : null;
       }
-      coverage[label] = count + " retrieved";
+      coverage[label] = count + " retrieved" + (skipped ? " · incomplete (" + skipped + " not read: no clear patient)" : "");
     } catch (e) {
       coverage[label] = count + " retrieved · incomplete (" + (e.status || "read error") + ")";
+      if (e.reason) refusals[label] = e.reason;
     }
   }
   const stillMissing = (readRefs) => new Set([...records.values()]
     .flatMap((n) => readRefs(n.raw, s.issuer).map(({ reference }) => reference))
     .filter((reference) => !records.has(prefix + "/" + reference)));
   const lookups = [
-    { type: "Encounter", label: "Referenced visits", readRefs: encounterReferences, tried: new Map() },
+    { type: "Encounter", label: "Referenced visits", readRefs: encounterReferences, limit: 50, tried: new Map() },
+    { type: "Observation", label: "Referenced results", readRefs: findingReferences, limit: 200, tried: new Map() },
   ];
   if (s.serviceRequests) lookups.push({
-    type: "ServiceRequest", label: "Referenced orders and referrals", readRefs: serviceRequestReferences, tried: new Map(),
+    type: "ServiceRequest", label: "Referenced orders and referrals", readRefs: serviceRequestReferences, limit: 50, tried: new Map(),
   });
   async function recover(lookup) {
     const references = [...stillMissing(lookup.readRefs)].filter((reference) => !lookup.tried.has(reference))
-      .slice(0, 10 - lookup.tried.size);
+      .slice(0, Math.min(10, lookup.limit - lookup.tried.size));
     if (!references.length) return false;
     const outcomes = await Promise.allSettled(references.map(async (reference) => {
       const r = await request(s.issuer + "/" + reference, { headers });
       if (r.resourceType !== lookup.type || lookup.type + "/" + r.id !== reference ||
-          resourceReference(r.subject?.reference, s.issuer, "Patient") !== "Patient/" + pid) {
+          !belongsTo(r, s.issuer, pid)) {
         throw Error("Referenced resource context mismatch");
       }
-      const n = normalize(r, s.key, prefix);
+      const n = normalize(r, s.sourceKey, prefix);
+      n.searches = [lookup.label];
       records.set(n.id, n);
     }));
-    outcomes.forEach((outcome, index) => lookup.tried.set(references[index],
-      outcome.status === "rejected" ? outcome.reason.status || "read error" : null));
+    outcomes.forEach((outcome, index) => {
+      lookup.tried.set(references[index], outcome.status === "rejected" ? outcome.reason.status || "read error" : null);
+      if (outcome.reason?.reason) refusals[prefix + "/" + references[index]] = outcome.reason.reason;
+    });
     return true;
   }
   // An order may point to an encounter, and a follow-up encounter may point back to an order.
-  while ((await Promise.all(lookups.map(recover))).some(Boolean)) { /* Each type is capped at 10 reads. */ }
+  while ((await Promise.all(lookups.map(recover))).some(Boolean)) { /* Ten reads at a time, up to each type's limit. */ }
   for (const lookup of lookups) {
     if (!lookup.tried.size) continue;
     const missing = stillMissing(lookup.readRefs);
@@ -324,13 +431,16 @@ export async function receive(query, session) {
   }
   const key = remember(previews, {
     session,
-    source: s.key,
+    source: s.sourceKey,
     issuer: s.issuer,
     sandbox: s.sandbox,
     pid,
     display,
     dob: patient.birthDate,
     coverage,
+    refusals,
+    notices,
+    granted,
     records: [...records.values()],
     links,
   });
@@ -344,10 +454,12 @@ export function preview(key, session) {
 export function confirm(key, session, db) {
   const s = consume(previews, key, session), src = db.sources[s.source];
   if (db.demo) throw Error("Live records require a separate personal workspace.");
+  if (!src) throw Error("This health system was removed. Add it again to connect.");
   if (src.patientId && (src.patientId !== s.pid || src.issuer !== s.issuer)) {
     throw Error("This source is already bound to another patient or issuer.");
   }
-  if (db.birthDate && s.dob && db.birthDate !== s.dob) {
+  // Each vendor's test patient is a different made-up person, so test mode skips this. Production always checks.
+  if (!s.sandbox && db.birthDate && s.dob && db.birthDate !== s.dob) {
     throw Error(
       "The returned birth date differs from the patient in this workspace. Review the portal account.",
     );
@@ -356,18 +468,27 @@ export function confirm(key, session, db) {
     throw Error("No resource searches completed.");
   }
   const nodes = new Map(db.nodes.map((n) => [n.id, n]));
-  s.records.forEach((n) => nodes.set(n.id, n));
+  for (const n of s.records) {
+    // A file that opened last time stays, even when this import could not open it.
+    const earlier = nodes.get(n.id)?.attachments || [];
+    n.attachments = n.attachments?.map((a, i) => !a.available && earlier[i]?.available && earlier[i].title === a.title ? earlier[i] : a);
+    if (!n.attachments) delete n.attachments;
+    nodes.set(n.id, n);
+  }
   db.nodes = [...nodes.values()];
   const links = new Map(db.edges.map((e) => [e.id, e]));
   s.links.filter((e) => nodes.has(e.from) && nodes.has(e.to)).forEach((e) => links.set(e.id, e));
   db.edges = [...links.values()];
   Object.assign(src, {
-    name: s.sandbox ? sandboxSourceNames[s.source] : vendors[s.source].name,
+    name: s.sandbox ? sandboxSourceNames[s.source] : src.name,
     issuer: s.issuer,
     sandbox: s.sandbox,
     mode: "Patient-authorized",
     patientId: s.pid,
     coverage: s.coverage,
+    refusals: s.refusals,
+    notices: s.notices,
+    granted: s.granted,
     lastSync: new Date().toISOString(),
   });
   if (db.patient === "My workspace") db.patient = s.display;

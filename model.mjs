@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readable } from "./directory.mjs";
 import { related } from "./public/history.js";
 export { related };
 export const vendors = {
@@ -61,6 +63,28 @@ export const rtypes = {
   DocumentReference: "document",
   ServiceRequest: "request",
 };
+// The rest of a chart. Epic lets a patient app read these. Other sources are asked only when their scopes include them.
+export const chartTypes = {
+  AllergyIntolerance: "background",
+  Immunization: "treatment",
+  Procedure: "background",
+  MedicationDispense: "background",
+  CarePlan: "background",
+  Goal: "background",
+  CareTeam: "background",
+  Device: "background",
+  FamilyMemberHistory: "background",
+  QuestionnaireResponse: "background",
+  Appointment: "background",
+};
+const codes = (groups) => [groups].flat().filter(Boolean).flatMap((group) => (group.coding || []).map((c) => c.code));
+function kindOf(r) {
+  // 387713003 is the SNOMED code for a surgical procedure. Other procedures include tests and nursing tasks.
+  if (r.resourceType === "Procedure" && codes(r.category).includes("387713003")) return "treatment";
+  // Answers to questionnaires and social history are not measurements taken at a visit.
+  if (r.resourceType === "Observation" && codes(r.category).some((c) => /^(external-)?(social-history|survey|sdoh)$/.test(c))) return "background";
+  return rtypes[r.resourceType] || chartTypes[r.resourceType];
+}
 const coded = (c) => c?.text || c?.coding?.[0]?.display || c?.coding?.[0]?.code;
 export function reportType(raw) {
   if (raw?.resourceType !== "DiagnosticReport") return;
@@ -70,6 +94,33 @@ export function reportType(raw) {
   return raw.imagingStudy?.length || categories.some(value => /^(rad|radiology|imaging|echo|echocardiography)$/i.test(value))
     ? "imaging" : "report";
 }
+const plainText = (html) => (html || "").replace(/<\/(p|div|li|tr|h\d|table|ul)>|<br\s*\/?>/gi, "\n").replace(/<\/t[dh]>/gi, " ").replace(/<[^>]+>/g, "")
+  .replace(/&(lt|gt|quot|#39|nbsp|amp);/g, (_, name) => ({ lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " ", amp: "&" })[name])
+  .split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
+const answers = (items = []) => items.flatMap((item) => [
+  ...(item.answer || []).map((a) => [item.text, a.valueString ?? coded(a.valueCoding && { coding: [a.valueCoding] }) ??
+    a.valueBoolean ?? a.valueDecimal ?? a.valueInteger ?? a.valueDate ?? a.valueDateTime ??
+    (a.valueQuantity && [a.valueQuantity.value, a.valueQuantity.unit].filter((x) => x != null).join(" "))].filter((x) => x != null && x !== "").join(": ")),
+  ...answers(item.item), ...(item.answer || []).flatMap((a) => answers(a.item)),
+]);
+const person = (entry) => entry?.display || entry?.actor?.display || entry?.individual?.display || entry?.member?.display;
+// The title and words of the chart types, which each keep them in different fields.
+function chartCopy(r) {
+  if (!chartTypes[r.resourceType]) return {};
+  const list = (items, separator = ", ") => (items || []).filter(Boolean).join(separator);
+  switch (r.resourceType) {
+    case "AllergyIntolerance": return { title: "Allergy · " + (coded(r.code) || "not named"), text: [list((r.reaction || []).flatMap((x) => (x.manifestation || []).map(coded))), coded(r.clinicalStatus)] };
+    case "Immunization": return { title: coded(r.vaccineCode), text: [r.status === "not-done" && "Not given"] };
+    case "FamilyMemberHistory": return { title: "Family history · " + (coded(r.relationship) || "Relative"), text: [list((r.condition || []).map((x) => coded(x.code)))] };
+    case "Goal": return { title: coded(r.description), text: [r.lifecycleStatus] };
+    case "CarePlan": return { title: r.title || "Care plan · " + (coded((r.category || []).at(-1)) || "plan"), text: [r.description, plainText(r.text?.div)] };
+    case "CareTeam": return { title: r.name || "Care team", text: [list((r.participant || []).map((x) => list([person(x), coded(x.role?.[0])], " · ")), "\n")] };
+    case "Device": return { title: r.deviceName?.[0]?.name || coded(r.type), text: [r.manufacturer] };
+    case "QuestionnaireResponse": return { title: "Questionnaire answers", text: [answers(r.item).join("\n")] };
+    case "Appointment": return { title: coded(r.serviceType?.[0]) || coded(r.appointmentType) || "Appointment", text: [r.status, coded(r.reasonCode?.[0]), r.patientInstruction] };
+    default: return { text: [r.status !== "completed" && r.status] };
+  }
+}
 function resolution(r) {
   if (r?.resourceType !== "Condition" ||
       !r.clinicalStatus?.coding?.some(c => c.code === "resolved" &&
@@ -78,19 +129,24 @@ function resolution(r) {
   return { resolved: true, ...(end ? { resolvedOn: end.slice(0, 10) } : {}) };
 }
 export function normalize(r, source, prefix = source) {
-  if (!rtypes[r.resourceType] || !r.id) return null;
-  const title = r.description || coded(r.code) || coded(r.medicationCodeableConcept) ||
+  const kind = kindOf(r);
+  if (!kind || !r.id) return null;
+  const copy = chartCopy(r);
+  const title = copy.title || (typeof r.description === "string" && r.description) || coded(r.code) || coded(r.medicationCodeableConcept) ||
     r.medicationReference?.display || coded(r.type?.[0]) || coded(r.type) || r.resourceType;
   const quantity = r.valueQuantity;
   const detail = [
+    ...(copy.text || []),
     r.valueString,
     quantity && [quantity.value, quantity.unit].join(" "),
     coded(r.valueCodeableConcept),
     r.conclusion,
     ...(r.component || []).map((c) =>
-      [coded(c.code), c.valueQuantity?.value, c.valueQuantity?.unit].filter((x) => x != null && x !== "")
+      [coded(c.code), c.valueQuantity?.value, c.valueQuantity?.unit, c.valueString, coded(c.valueCodeableConcept)].filter((x) => x != null && x !== "")
         .join(" ")
     ),
+    // "FINDINGS - ECHOCARDIOGRAM - SEPTAL WALL MOTION - ABNORMAL MOTION": the end of the path is the finding.
+    ...(r.hasMember || []).map((member) => member.display?.split(" - ").slice(-2).join(": ")),
     ...(r.dosageInstruction || []).map((v) =>
       v.text ||
       (v.doseAndRate || []).filter((d) => d.doseQuantity).map((d) =>
@@ -101,15 +157,17 @@ export function normalize(r, source, prefix = source) {
   ].filter(Boolean).join(" · ");
   return {
     id: prefix + "/" + r.resourceType + "/" + r.id,
-    kind: rtypes[r.resourceType],
+    kind,
     ...resolution(r),
     title,
     date: (r.date || r.effectiveDateTime || r.effectivePeriod?.start || r.period?.start || r.authoredOn ||
-      r.recordedDate || r.onsetDateTime || r.onsetPeriod?.start || r.issued || "").slice(0, 10),
+      r.occurrenceDateTime || r.performedDateTime || r.performedPeriod?.start || r.whenHandedOver || r.whenPrepared ||
+      r.authored || r.start || r.startDate ||
+      r.recordedDate || r.onsetDateTime || r.onsetPeriod?.start || r.issued || r.created || "").slice(0, 10),
     text: detail || title,
     source,
-    author: r.author?.[0]?.display || r.requester?.display || r.performer?.[0]?.display ||
-      r.participant?.[0]?.individual?.display || r.author?.[0]?.reference || "Clinical record",
+    author: r.author?.[0]?.display || r.requester?.display || person([r.performer].flat()[0]) || r.recorder?.display ||
+      r.participant?.map(person).find((name) => name && name !== (r.subject || r.patient)?.display) || r.author?.[0]?.reference || "Clinical record",
     raw: r,
   };
 }
@@ -157,6 +215,35 @@ export function includeBodyAreas(db) {
   return db;
 }
 // Only replace relationships shipped with older sample workspaces.
+// A source the patient names. One name is one source, so the same name always gets the same ID.
+export function sourceNamed(db, name) {
+  const key = name.toLowerCase(), known = Object.keys(db.sources).find(id => db.sources[id].name.toLowerCase() === key);
+  if (known) return known;
+  const id = "own-" + createHash("sha256").update(key).digest("hex").slice(0, 14);
+  db.sources[id] = { name, manual: true, mode: "Imported manually", lastSync: null };
+  return id;
+}
+// A scan came from the same place as the report written about it. Without a report, the scan itself names its hospital,
+// often with the clinic after it: "UW HEALTH - RESEARCH PARK CLINIC".
+export function placeScans(db) {
+  const unplaced = db.nodes.filter(n => n.source === "imaging"), named = new Map();
+  for (const n of unplaced) {
+    const report = db.edges.find(e => e.from === n.id && e.label === "images for")?.to;
+    const source = db.nodes.find(r => r.id === report)?.source;
+    if (source) { n.source = source; continue; }
+    const name = n.author === "Imported scan" ? "" : (n.author || "").split(/\s+[-–]\s+/)[0].replace(/\s+/g, " ").trim(), key = name.toLowerCase();
+    if (!name) continue;
+    if (!named.has(key)) named.set(key, { name, scans: [] });
+    const group = named.get(key);
+    // One scan can shout a name that another spells properly.
+    if (group.name === group.name.toUpperCase()) group.name = name;
+    group.scans.push(n);
+  }
+  for (const { name, scans } of named.values()) {
+    const source = sourceNamed(db, readable(name));
+    for (const n of scans) n.source = source;
+  }
+}
 export function loadWorkspace(db) {
   includeBodyAreas(db);
   for (const [key, vendor] of Object.entries(vendors)) {
@@ -170,6 +257,9 @@ export function loadWorkspace(db) {
     Object.assign(n, resolution(n.raw));
     if (!n.date) n.date = (n.raw.recordedDate || n.raw.onsetDateTime || n.raw.onsetPeriod?.start || "").slice(0, 10);
   }
+  // Imports saved before files the source never had were told apart.
+  for (const n of db.nodes) for (const a of n.attachments || []) if (!a.available && /^The source sent no file/.test(a.reason || "")) a.absent = true;
+  if (db.sources) placeScans(db);
   if (!db.demo) return db;
   includePastProblem(db);
   const { problem, heart, cardio, bp, review, rx, dose } = ids;
@@ -206,13 +296,15 @@ function includePastProblem(db) {
     edge("sample-ankle", "sample-ankle-recovery", "described in", "sample-ankle-recovery"));
   return db;
 }
-export function seed(blank = false) {
+// A personal workspace starts empty. Practice mode lists the two vendor test systems.
+export function seed(blank = false, testSystems = false) {
   const nodes = [];
   const sources = Object.fromEntries(
-    Object.entries(vendors).map((
+    (blank && !testSystems ? [] : Object.entries(vendors)).map((
       [key, v],
     ) => [key, {
       ...v,
+      ...(blank ? { name: sandboxSourceNames[key], sandbox: true } : {}),
       mode: blank ? "Unconnected" : "Fixture",
       lastSync: blank ? null : "2026-05-21T09:15:00Z",
     }]),
@@ -356,7 +448,7 @@ export function generateBrief(db, id) {
     ];
   }
   const clinical = records.filter((x) =>
-    ["test", "visit", "treatment", "condition", "document", "scan"].includes(x.kind)
+    ["test", "visit", "treatment", "condition", "document", "scan", "imaging"].includes(x.kind)
   );
   const notes = records.filter((x) => x.kind === "note");
   return [

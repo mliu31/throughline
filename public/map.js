@@ -217,6 +217,7 @@ export function renderMap(graph, s) {
       ? new Date(n.date.slice(0, 10) + "T12:00:00Z")
       : null;
     const detail = (resolvedAt(n, s.year) ? "Resolved · " : "") + kinds[n.kind] + (date && Number.isFinite(+date) ? " · " + shortDate.format(date) : "");
+    const caption = s.narrow ? detail.replace(/(?:Clinical|Patient) note/, "Note").replace("Order or referral", "Order") : detail;
     return '<g class="map-node ' + esc(n.kind) + (central ? " central" : "") + (selected ? " chosen" : "") +
       '" role="button" tabindex="0" aria-label="' + esc(n.title) + '" aria-pressed="' + selected +
       '" data-node="' + esc(n.id) + '" transform="translate(' + x + " " + y + ')">' +
@@ -230,7 +231,7 @@ export function renderMap(graph, s) {
         '<tspan x="0" y="' + (r + 19 + i * 16) + '">' + esc(line) + "</tspan>"
       ).join("") +
       '</text><text class="node-caption" text-anchor="middle" y="' + (r + 19 + lines.length * 16) + '">' +
-      esc(detail) + "</text></g>";
+      esc(caption) + "</text></g>";
   }).join("");
   return '<svg id="canvas" aria-label="Interactive health map" viewBox="0 0 ' + width + " " + height +
     '"><g id="world" transform="translate(' +

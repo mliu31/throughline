@@ -4,7 +4,7 @@ A local, single-patient health atlas for UW Health in Madison and Campbell Clini
 
 ## Run
 
-Use Node.js 22 or later. The workspace serves D3 locally.
+Use Node.js 22.13 or later. The workspace serves D3 locally.
 
 ```powershell
 npm.cmd ci
@@ -15,7 +15,7 @@ Open [the private workspace](http://localhost:5173). Run `npm.cmd test` for the 
 
 The initial workspace is synthetic. Select the profile at the bottom of the sidebar to switch between the sample and a separate personal workspace. The site names in the sample identify the integration targets. The clinicians, visits, results, and statements are invented.
 
-The personal workspace starts with [Records](http://localhost:5173/?source=all). Health systems with dated visits appear newest first, based on the latest visit at each system. Each system's visits appear newest first by default. Confirming an import saves the returned FHIR resources and available document attachments in the active profile under `ASTER_DATA`. The view reads that local copy. Records with an encounter reference appear under that visit, even when the source withholds the visit details. A later result can also appear under the ordering visit when the result references an imported order. Records without a supported visit link stay available under **Unlinked records**.
+The personal workspace starts with [Records](http://localhost:5173/?source=all). Health systems with dated visits appear newest first, based on the latest visit at each system. Each system's visits appear newest first by default. Confirming an import saves the returned FHIR resources and available document attachments in the active profile under `ASTER_DATA`. The view reads that local copy. Records with an encounter reference appear under that visit, even when the source withholds the visit details. A later result can also appear under the ordering visit when the result references an imported order. Records without a supported visit link stay available in the Timeline under **Not linked to a visit**. **Records** lists each search or read made to a source, with a card for every record it returned, and marks what failed or came back partial. Records the source refused to this login are listed once, under **Refused by** its name, with its answer. Searches that found nothing are not listed.
 
 ## Try the case
 
@@ -24,7 +24,7 @@ The personal workspace starts with [Records](http://localhost:5173/?source=all).
 2. Open **Dizziness on standing → Prepare visit brief**. The chart records a 10 mg prescription. The patient reports taking 5 mg. The two assessments consider different explanations and leave the cause open.
 3. Edit the brief and select **Share selection**. Choose sections, source excerpts, and an expiry. Open the link in a separate browser session. Revoke it under **Visit briefs**.
 4. **Add entry** accepts a problem before a diagnosis or system is known. Save a note ahead of a visit and later use **Link a record**. **My journal** also supports reviewing, editing, discarding, and approving a consented synthetic transcript draft.
-5. Under **Records → Sources**, import a PDF, JPEG, or PNG and optionally transcribe a source excerpt. The original scan is retained.
+5. Under **Records → Add data**, choose **Paper record** to import a PDF, JPEG, or PNG and optionally transcribe a source excerpt. The original scan is retained. Choose the hospital it came from, or name a new one. The file is kept under that source with an **Imported manually** tag. Open any record and pick another hospital in **Health system**, such as the clinic that ordered it. **Show locally** opens where the record is saved.
 
 The area selector groups patient-friendly body systems separately from specialties that span the body, such as oncology and psychiatry. Areas appear on a problem’s graph when its records have a link to them. The navigation vocabulary draws on [MedlinePlus Health Topics](https://medlineplus.gov/healthtopics.html) and the [ABIM Internal Medicine blueprint](https://www.abim.org/Media/h5whkrfe/internal-medicine.pdf).
 
@@ -39,15 +39,36 @@ Public SMART discovery returned authorization and token endpoints with S256 PKCE
 
 The Epic directory lists UW Health under organization 827. The federal Lantern organization feed lists Campbell Clinic East Memphis, Germantown, and Collierville at athena practice 1366, brand 1, chart-sharing group 21. The connector uses this site-specific audience and checks the returned production patient context before reading clinical data. [Epic endpoint directory](https://open.epic.com/MyApps/endpoints) · [Lantern organization directory](https://lantern.healthit.gov/?tab=downloads_tab) · [Campbell Clinic patient portal](https://www.campbellclinic.com/about-campbell-clinic/patient-portal/) · [athenahealth patient IDs](https://docs.athenahealth.com/api/fhir-r4/patient)
 
-In Epic's API picker, select **MedicationRequest.Search (Signed Medication Order) (R4)** for chart orders. The sandbox registration used **Order Template Medication**, which searches by `_id`. Throughline searches by patient. [Epic's order template API](https://fhir.epic.com/Specifications?api=10096)
+### Which Epic APIs to register
 
-For visit reasons, select **Condition.Search (Reason for Visit) (R4)**. For the written files attached to imaging reports, select **Binary.Read (Radiology Results) (R4)**. These are narratives and impressions. The scan images need a separate connection. [Epic visit reasons](https://fhir.epic.com/Specifications?api=10208) · [Epic radiology files](https://fhir.epic.com/Specifications?api=10230)
+On December 12, 2026, the sandbox registration was set to 340 APIs: every R4 **Read** and **Search** API that Epic lets a patient app use and that describes a person's health. Billing, insurer, staff, and facility APIs were left out. Read and Search are separate entries. Allow Epic time to load a change into the sandbox before testing it.
+
+**Epic's error code says who was refused.** Live tests in the sandbox on December 12, 2026:
+
+| What Epic answers | Meaning | What to do |
+| --- | --- | --- |
+| 4118, 59205, or 59220, "**user** not authorized" | Epic refused this record to this login, and does not say why. It can refuse one visit and send another of the same type. Reading by ID, searching by ID or visit number, and `_include` all give the same answer. | The registration is not the cause. Records lists it under **Refused by Epic**. |
+| 59204, "**client** not authorized for …" | Epic is not serving that API to this app. It still answers 200 and leaves the results out. | Check that the API is registered. For **Outside Record**, see below. |
+| 403 with no explanation | The same, for a whole record type | Add the API |
+| 59168, "Transient processing issues" | Epic's server failed. Throughline asks three times. | Import again later |
+
+Throughline keeps these answers on the source, as `refusals` and `notices`.
+
+The same import as all three sandbox patients with a MyChart login gave the same refusals: family history for each one, and one "Office Visit" each (contact numbers 27556, 27558, and 27559) that holds most of that patient's records from dozens of different days. That points to how the sandbox is set up, not to one patient or to Throughline. A real hospital has not been tested.
+
+The **Outside Record** APIs answered 59204 even though all 70 are registered. They return data that health insurers on Epic receive from other organizations, not more of a hospital's own chart. Epic's docs set them up under a separate **CMS Patient Access API** use case. Epic does not say whether choosing it is what turns them on.
+
+**A production registration needs a shorter list.** Epic sends a patient app to hospitals automatically only when every API is on its USCDI list. One other API means each hospital must add the app by hand. On the production app, choose **USCDI v3** under **Automatic Client Distribution**, and Epic's picker shows only the APIs that qualify. Reason for Visit, Medical History, Family History, Appointments, Radiology Results files, and scanned Document Information do not qualify. [Epic's rules and full list](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps)
+
+The app follows that rule by itself. With `SMART_ENV=production` it leaves out the searches in `beyondStandard` in `smart.mjs`: family history, questionnaires, appointments, medical history, reason for visit, infections, genetics, daily activities, OB/GYN history, outpatient care plans, and the radiology, scanned and letter files. The sandbox still asks for them. Checked against Epic's list on December 13, 2026.
+
+The import asks for the searches listed in `epicSearches` in `smart.mjs` and the record types in `rtypes` and `chartTypes` in `model.mjs`. It then reads the visits, orders, and results those records point to. Written lab reports are a separate search, `type=11502-2`. [Epic's lab document API](https://fhir.epic.com/Specifications?api=10133)
 
 For imaging orders and referrals, register the available R4 ServiceRequest read and search APIs. Set `EPIC_SCOPES` or `ATHENA_SCOPES` to the registered patient read scopes, including `patient/ServiceRequest.read`. The adapter searches patient orders and reads missing request IDs cited by returned records. **Import details** shows coverage and failures. The order and referral path has been exercised with fictional FHIR responses from both vendors. [Epic order search](https://fhir.epic.com/Specifications?api=1054) · [Epic referral read](https://fhir.epic.com/Specifications?api=10164) · [athenahealth ServiceRequest](https://docs.athenahealth.com/api/fhir-r4/service-request)
 
 ## Authorize a source
 
-Register throughline as a patient-facing standalone public client with authorization code and S256 PKCE. For Epic, obtain the appropriate nonproduction or production client ID and register the requested patient read APIs. For athenahealth, use a three-legged patient PHR app using Certified APIs. Register the exact callback shown in the connection setup under **Records → Sources**. The default is `http://localhost:5173/oauth/callback`. For a registered HTTPS loopback callback, set `ASTER_TLS_CERT` and `ASTER_TLS_KEY` to a trusted localhost certificate and its private key, then open the HTTPS workspace. [Epic patient-app registration](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps) · [athenahealth onboarding](https://docs.athenahealth.com/api/guides/onboarding-overview) · [athenahealth patient authorization](https://docs.athenahealth.com/api/guides/authorize-endpoint)
+Register throughline as a patient-facing standalone public client with authorization code and S256 PKCE. For Epic, obtain the appropriate nonproduction or production client ID and register the requested patient read APIs. For athenahealth, use a three-legged patient PHR app using Certified APIs. Register the exact callback shown when you choose **Connect** under **Records**. The default is `http://localhost:5173/oauth/callback`. For a registered HTTPS loopback callback, set `ASTER_TLS_CERT` and `ASTER_TLS_KEY` to a trusted localhost certificate and its private key, then open the HTTPS workspace. [Epic patient-app registration](https://fhir.epic.com/Documentation?docId=patientfacingfhirapps) · [athenahealth onboarding](https://docs.athenahealth.com/api/guides/onboarding-overview) · [athenahealth patient authorization](https://docs.athenahealth.com/api/guides/authorize-endpoint)
 
 ```powershell
 $env:SMART_ENV = "sandbox"
@@ -57,13 +78,99 @@ $env:ATHENA_CLIENT_ID = "<athenahealth preview client ID>"
 npm.cmd start
 ```
 
-Open **Records → Sources** and connect to the vendor using a sandbox patient. The service requests the patient context and read access to Patient, Encounter, Observation, Condition, MedicationRequest, DiagnosticReport, DocumentReference, and Binary. athenahealth also requests OpenID, verifies the signed ID token, and checks its nonce. Override a registration’s read scopes with `EPIC_SCOPES` or `ATHENA_SCOPES`. Reconnect to refresh. Access tokens stay in memory during the import.
+In sandbox mode, **Records** lists each vendor's test system. Real hospitals can be added there but not connected, because a sandbox client ID is not valid at them. Connect to the vendor using a sandbox patient. The service requests the patient context and read access to Patient, Encounter, Observation, Condition, MedicationRequest, DiagnosticReport, DocumentReference, and Binary. Epic is also asked for orders, study images, allergies, vaccines, procedures, pharmacy fills, care plans, goals, care teams, devices, family history, questionnaires, and appointments. athenahealth also requests OpenID, verifies the signed ID token, and checks its nonce. Override a registration’s read scopes with `EPIC_SCOPES` or `ATHENA_SCOPES`. Reconnect to refresh. Access tokens stay in memory during the import.
 
 The patient preview displays identity details and the number of records retrieved. Confirm the patient before saving. Reimports use the issuer, resource type, and resource ID to update the same record. Coverage is reported for each search, including partial results. Imported encounter references create graph connections. Use the actual assessment and **Link a record** to add a clinician’s hypothesis to a problem.
 
+### Add a hospital or clinic
+
+In production mode, a new personal workspace starts empty. Choose **Records → Add health system** and search by name or city. One client ID per vendor is meant to cover every hospital on that vendor, so nothing is configured per hospital. A hospital can still refuse the app until the vendor has sent it the registration. Each hospital needs its own portal sign-in, and refreshing needs another.
+
+The search runs on this computer against `health-systems.json.gz`. It holds the lists that [Epic](https://open.epic.com/Endpoints/Brands) and [athenahealth](https://service-base-urls.api.fhir.athena.io/athena-fhir-service-base-urls.json) publish: 24,872 health systems and practices on December 13, 2026. Organizations that share one sign-in address count as one connection. Places on other records systems are not in the list. This downloads both lists again (about 230 MB) and rebuilds it:
+
+```powershell
+npm.cmd run directory
+```
+
+To avoid typing these each time, put them in a `.env` file in this folder, one `NAME=value` per line. Git ignores the file. Values set in the terminal win, and a copy started with `ASTER_DATA` ignores the file.
+
 For production, set `SMART_ENV=production` and use the registered production IDs. Sandbox and production have separate default data directories. A sandbox pass requires an actual patient grant, a scoped Patient read, and successful clinical reads. Compare documents and dated results against the test chart. The vendor sandboxes may return different synthetic people, so use separate sandbox data directories for unrelated test patients.
 
-## Read-only patient-record MCP
+## Add a paper record
+
+Choose **Records**, **Add data**, then **Paper record**, and pick a PDF or a photo. The form fills in the date, clinician and place from labels on the page, such as “Date of Service” or “Facility”. Each one shows the line it came from. Check them, change what is wrong, then add the record.
+
+Fixed rules in `paper.mjs` choose the details. A detail with no label stays blank. Two different answers become a choice. The first 20 pages are read.
+
+Photos and scanned pages are read with [Tesseract](https://github.com/tesseract-ocr/tesseract), a free program that turns a picture into words. It comes with the app and runs on this computer, so the picture is sent nowhere. It can misread, so a word it was not sure of is offered for you to confirm and is not filled in. Up to 8 scanned pages are read in one file. It is made for print, so do not rely on it for handwriting.
+
+Every word on the page is saved with the record and shown under **Full text** when you open it. The Timeline search and connected agents can find it too. It is not added to visit briefs or shared links. In text read from a picture, `[?]` marks a word that was hard to read and `[unclear]` one that could not be read. Some mistakes have no mark, so check anything important on the page itself. A record added before its words were kept is read the first time you open it.
+
+## Add original scans
+
+Portals share the report and rarely the pictures. Hospitals hand over the original DICOM files on a disc, in a folder, or in a ZIP. In the personal workspace, choose **Records → Add data → Scans** and give it the whole thing. The viewer programs and other extras on a disc are ignored.
+
+Check the list before saving. Each scan shows its name, date, hospital and the patient name in the file. A scan with a different birth date starts unchecked. A scan joins its report when the scan number or order number matches. Otherwise a report of the same type on the same day is suggested, and the patient decides. Reports that arrive later join only when a number matches.
+
+The originals are kept unchanged under `imaging` in the data directory, one readable folder per scan. Adding a second disc for the same scan adds the images that were missing. There is no button to remove a scan yet.
+
+**View images** opens [OHIF](https://ohif.org), an open source viewer under the MIT license. `npm install` fetches it once (48 MB) and checks it against a fixed fingerprint. Run `npm.cmd run viewer` if that step was skipped. It runs at its own local address, port 5175 by default (`VIEWER_PORT`), and the browser blocks it from contacting any other address, including the rest of throughline. OHIF states that it is for investigational use, so it does not replace a radiologist's reading.
+
+`viewer-controls.js` adds throughline's own controls on top of OHIF. Drag moves the picture, a pinch (or Ctrl and the mouse wheel) zooms where the pointer is, and two fingers (or the mouse wheel) change the slice. The buttons at the bottom pick the plane: **As scanned**, **Front**, **Side**, **Top** or **All three**, where dragging a line moves that slice. **Fit** shows the whole picture again. One click on the left opens a set of pictures. The **body map** in the corner shows where the current slice sits on the widest pictures in the scan, usually the quick positioning ones, and clicking or dragging on it moves the slice. The coloured arrows point to the patient's left (red), back (green) and head (blue), and slices use the same colours. X-rays have no position in the body, so they show neither. Only scans made of evenly spaced slices can be turned into other planes, and those views are softer than the original one.
+
+Each set of pictures says what it is for, such as "For seeing anatomy". `scan-purpose.mjs` works this out with fixed rules on the settings the scanner wrote into the file, then on the name. No AI is involved, and the same file always gives the same line. If the name and the settings disagree, or the file says too little, the purpose is left out. Point at a picture to see what the line is based on.
+
+[dcmjs](https://github.com/dcmjs-org/dcmjs) reads the DICOM files and [yauzl](https://github.com/thejoshwolfe/yauzl) opens the ZIPs. Both use the MIT license.
+
+## Get everything in one run
+
+Add your hospitals, then choose **Records → Refresh data**. Refresh one health system, or choose **All**. throughline opens each portal's sign-in page in turn. After you sign in, it imports what that portal shares and opens the next one. A bar at the top shows progress. Point at its circle and click the X to cancel. If you leave a sign-in unfinished, choose **Refresh data** to start it again. Records are saved after each portal, so cancelling keeps what you have. Restarting the server ends the run.
+
+You check the patient name at the first portal. After that, an import is saved without asking only when the portal's birth date and first name match the workspace, or when the hospital was already connected to the same patient. A different birth date is refused. Any other difference, such as a nickname, stops to ask.
+
+The last screen lists what each hospital shared, which scans have a report but no pictures, and which hospitals failed. **Write the requests** opens the letters below with those hospitals chosen. You still read, sign and send each one.
+
+A hospital appears in the run only after its vendor's client ID is set. See the connection setup above. No sign-in happens without you, and throughline never sees your portal passwords.
+
+## Request records from hospitals
+
+Use this for anything a portal does not share, such as original scans and old charts. In the personal workspace, choose **Records → Add data → Request records by letter**. Pick the hospitals, add any others by name, fill in your details once and sign. throughline writes one PDF letter per hospital. Nothing is sent until you send it.
+
+Each letter asks for copies under the HIPAA right of access ([45 CFR 164.524](https://www.law.cornell.edu/cfr/text/45/164.524)). It can list the scans that have a report here but no pictures.
+
+When you write a letter, throughline finds the records office and fills in its email address, fax number and online form, each with a link to the page it came from. You choose the method and whether to send. No AI is involved: the same page always gives the same answer.
+
+1. `records-offices.json.gz` lists the records offices of Epic health systems, read from their own websites. throughline reads the source page again before you send. If the address has changed, it searches the website afresh.
+2. Any other hospital is looked up on the spot. `hospital-websites.json.gz` gives its website, from the federal hospital list, the federal health center list and Wikidata. The website must show the hospital's name, and its state or city when throughline knows it. Then `finder.mjs` follows links about medical records and copies the addresses it finds there.
+3. If there is no known website, you can enter it.
+
+Some websites refuse to be read by apps, and some only have a form to print. throughline says so and links to the page. The hospital's website sees a normal visit from your computer, with nothing about you. Set `RECORDS_LOOKUP=off` to turn lookups off. `node websites.mjs` and `node offices.mjs` rebuild the two lists.
+
+**Send** offers these ways:
+
+- **Email.** The app downloads an email with the letter attached. Open it in your email app and send it. To send straight from throughline, set the variables below.
+- **Fax.** **Send fax** passes the letter to [GotFreeFax](https://www.gotfreefax.com/mcp-server), a free service made for apps. It needs no account. It emails you a link, and the fax goes out only after you click it, within five days. throughline checks for delivery while the Records page is open, then starts the deadline. The limits are the US and Canada, 3 pages a fax, and 2 faxes a day.
+- **Online form, mail or in person.** Use the PDF, then choose **Mark as sent**.
+
+Letters that carry the sandbox test patient's name cannot be sent by email or fax.
+
+GotFreeFax receives your name, your email address, the fax number and the letter, which includes your birth date and address. Its [privacy policy](https://www.gotfreefax.com/privacy.aspx) says it deletes documents after 5 days and shares faxes only with its carriers. It does not mention HIPAA. Nothing goes there until you press **Send fax**. An agent cannot use it through throughline.
+
+To send email from throughline, set these before `npm start`. Use an app password, not your normal password. It is read from the environment and never saved.
+
+| Variable | Value |
+| --- | --- |
+| `MAIL_USER` | Your email address. Gmail, iCloud, Yahoo, Fastmail and AOL are recognized. |
+| `MAIL_PASSWORD` | An app password from that account |
+| `MAIL_HOST`, `MAIL_PORT` | Only for other providers |
+
+Another agent can also look up addresses and prepare requests. See [Connect an agent](#connect-an-agent).
+
+The Records page counts down to the deadline: 30 days after sending, plus five for paper mail, plus 30 if the hospital writes to ask for its one extension. From July 19, 2027 the first deadline is 15 days ([91 FR 74848](https://www.federalregister.gov/documents/2026/11/19/2026-23429/hipaa-privacy-rule-changes-to-support-coordinated-care-and-individual-engagement-and-reduce)). The real clock starts when the hospital receives the request. Some states set shorter deadlines, which throughline does not track. Overdue and incomplete requests each have a follow-up letter that carries the original.
+
+Letters are kept under `requests` in the data directory. [PDFKit](https://pdfkit.org) (MIT) writes them, [DejaVu](https://dejavu-fonts.github.io) supplies the fonts, and [Nodemailer](https://nodemailer.com) (MIT-0) sends the email.
+
+## Connect an agent
 
 Launch `node mcp.mjs` as a local **stdio** MCP server. It supports the MCP 2025-11-25 initialization handshake. The browser app can be closed while an MCP client reads saved records. The sample client configuration below opens fixture data.
 
@@ -86,6 +193,20 @@ Launch `node mcp.mjs` as a local **stdio** MCP server. It supports the MCP 2025-
 | `get_history` | Dated evidence and typed connections for a selected ID |
 | `get_record` | Original FHIR metadata, attribution, patient account, and attachment availability |
 | `read_attachment` | Original saved document or scan |
+| `list_record_requests` | Hospitals with no request yet, drafts waiting, and what was sent |
+| `draft_record_request` | Saves a draft request and a suggested address. It sends nothing |
+
+For Claude Code, this command connects your personal workspace. Claude can then read your saved records, so what it reads goes to Anthropic.
+
+```powershell
+claude mcp add throughline -e ASTER_PROFILE=personal -- node C:/path/to/throughline/mcp.mjs
+```
+
+Then ask, for example: “Draft records requests to all my hospitals. Find each records office on the hospital’s own website.”
+
+Drafts appear under **Records → Records requests**, each with its address and a link to the page it came from. **Review** asks for your details and signature the first time, then shows the signed letter and the filled-in address. You press the final button. An email address on a different website than its page is marked, because hospitals do hire records companies but a wrong address would receive private details.
+
+The connection has no tool that sends, and it cannot change your records. Drafts wait in a separate `drafts` folder until you act. This limits the connection only. An agent that also controls your browser or your computer could press buttons like any program you run.
 
 For example, search for “dizziness,” call `get_history` with `id: "dizzy"`, and pass the investigated relationship’s evidence ID to `get_record`. Set `ASTER_PROFILE=personal` on a trusted client to grant that client read access to saved personal records. Use the same `SMART_ENV` and any custom `ASTER_DATA` directory as the web server. Drafts and private clinician feedback are excluded from MCP tools and shared briefs.
 
@@ -97,6 +218,6 @@ Share URLs are immutable snapshots of the selected material, valid for 1, 7, or 
 
 ## Throughline Wrapped
 
-Run node server.mjs with Node 22+ and open http://localhost:5173/?wrapped or select Wrapped in the navigation. The sample workspace has a 2025 recovery note and a separate fictional 14-card example in the year selector. Personal recaps only use your saved records. A completed encounter is a finished FHIR Encounter or a visit you confirmed. Different source IDs remain separate, even if two systems describe the same visit. Service labels may differ from specialties. Clinicians are grouped by their displayed names. Gaps describe the available records only. Screenings and vaccines are illustrated in the example only.
+Run node server.mjs with Node 22.13+ and open http://localhost:5173/?wrapped or select Wrapped in the navigation. The sample workspace has a 2025 recovery note and a separate fictional 14-card example in the year selector. Personal recaps only use your saved records. A completed encounter is a finished FHIR Encounter or a visit you confirmed. Different source IDs remain separate, even if two systems describe the same visit. Service labels may differ from specialties. Clinicians are grouped by their displayed names. Gaps describe the available records only. Screenings and vaccines are illustrated in the example only.
 
-**Records → Sources** lets you add completed visits and save integration requests for either a practice or EHR. Requests are stored in the current local profile and never submitted to a central service. This package contains no saved workspace data. Live vendor authorization still requires registration and testing.
+**Records → Add data** lets you add completed visits. If a health system search finds nothing, **Can’t find yours?** saves an integration request for a practice or EHR. Requests are stored in the current local profile and never submitted to a central service. This package contains no saved workspace data. Live vendor authorization still requires registration and testing.
