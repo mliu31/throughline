@@ -4,9 +4,12 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 import { gunzipSync, gzipSync } from "node:zlib";
 
-const file = path.join(path.dirname(fileURLToPath(import.meta.url)), "health-systems.json.gz");
+const name = "health-systems.json.gz", shipped = path.join(path.dirname(fileURLToPath(import.meta.url)), name);
+// A newer list downloaded in the background, kept in the workspace folder. The list that ships with the app stays as it is.
+let fresh = "";
 // Each vendor must publish these lists under the federal certification rules.
 const lists = {
   epic: "https://open.epic.com/Endpoints/Brands",
@@ -87,7 +90,11 @@ export function athenaRows(bundle) {
 }
 
 let saved, cache;
-const readRows = () => saved ||= JSON.parse(gunzipSync(fs.readFileSync(file)).toString("utf8")).rows;
+const unpack = (from) => JSON.parse(gunzipSync(fs.readFileSync(from)).toString("utf8"));
+// The newest of the shipped list and the downloaded one.
+const current = () => saved ||= [shipped, fresh].filter((from) => from && fs.existsSync(from)).map(unpack).sort((a, b) => b.built.localeCompare(a.built))[0];
+export const listRows = () => current().rows;
+const readRows = listRows;
 function load() {
   cache ||= index(readRows());
   return cache;
@@ -96,17 +103,20 @@ export function index(rows) {
   return rows.map(([platform, issuer, name, states, sites]) => {
     const seen = new Set();
     const places = sites.filter(([site, where]) => !seen.has(site + where) && seen.add(site + where));
-    return { platform, issuer, name, states, sites: places, key: " " + words(name).join(" "),
-      siteKeys: places.map(([site, where]) => " " + words(site + " " + where).join(" ")) };
+    const key = " " + words(name).join(" "), siteKeys = places.map(([site, where]) => " " + words(site + " " + where).join(" "));
+    // Every word of the row in one string. A row missing a typed word anywhere is skipped before its locations are checked.
+    return { platform, issuer, name, states, sites: places, key, siteKeys, all: key + siteKeys.join("") };
   });
 }
 // Each typed word must start a word in the name, or in one location's name and city.
-export function search(query, rows = load(), limit = 20) {
+// A platform narrows the search to the places on it.
+export function search(query, rows = load(), limit = 20, platform = "") {
   const typed = words(query);
   if (typed.join("").length < 2) return [];
   const fits = (text) => typed.every((word) => text.includes(" " + word));
   const phrase = " " + typed.join(" "), found = [];
   for (const row of rows) {
+    if ((platform && row.platform !== platform) || !fits(row.all)) continue;
     const named = fits(row.key);
     let hits = 0, site = -1;
     // A name and its city can be split between the system and one of its locations.
@@ -163,6 +173,20 @@ export function whereabouts({ issuer, name }, clinics = [], rows = readRows()) {
   const states = row.states.split(", ").filter(Boolean);
   return states.length > 4 ? states.slice(0, 3).join(", ") + " and " + (states.length - 3) + " more states" : states.join(", ");
 }
+// athenahealth's shared sign-in names the practice in the patient ID. A practice can hold many brands and chart-sharing
+// groups, each listed with its own address. The patient's brand and group pick one. Without them, only a practice with
+// a single address is certain.
+export function athenaPractice({ practice, brands = [], groups = [] }, rows = readRows()) {
+  const known = (ids) => ids.filter((id) => id && id !== "0");
+  const [brand, group] = [known(brands), known(groups)];
+  const found = rows.flatMap((row) => {
+    const [, at, b, c] = row[0] === "athena" && /^https:\/\/[^/]+\/(\d+)\/brand\/(\d+)\/csg\/(\d+)\/fhir\/r4$/.exec(row[1]) || [];
+    return at === String(practice) ? [{ row, brand: b, group: c }] : [];
+  });
+  const fits = found.filter((item) => (!brand.length || brand.includes(item.brand)) && (!group.length || group.includes(item.group)));
+  const pick = fits.length === 1 ? fits[0] : found.length === 1 ? found[0] : null;
+  return pick && { name: pick.row[2], vendor: platforms.athena, platform: "athena", issuer: pick.row[1] };
+}
 // The browser names a choice. Only an address from the list is ever used.
 export function choose(id, name, rows = load()) {
   const row = rows.find((r) => r.name === name && connectionId(r.platform, r.issuer) === id);
@@ -170,13 +194,66 @@ export function choose(id, name, rows = load()) {
   return { name: row.name, vendor: platforms[row.platform], platform: row.platform, issuer: row.issuer };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  // Pass two saved files to rebuild without downloading them again.
-  const read = async (key, saved) => saved ? JSON.parse(fs.readFileSync(saved, "utf8")) : (await fetch(lists[key])).json();
-  const rows = [...epicRows(await read("epic", process.argv[2])), ...athenaRows(await read("athena", process.argv[3]))];
+// Downloads both vendors' lists and writes them to one small file. A list that looks cut short keeps the old file.
+export async function build(to, { get = fetch, files = [] } = {}) {
+  const read = async (key, saved) => {
+    if (saved) return JSON.parse(fs.readFileSync(saved, "utf8"));
+    const response = await get(lists[key], { headers: { Accept: "application/json", "User-Agent": "throughline/1.0 (personal health records app)" }, signal: AbortSignal.timeout(10 * 60 * 1000) });
+    if (!response.ok) throw Error(platforms[key] + " answered " + response.status + ".");
+    return response.json();
+  };
+  const rows = [...epicRows(await read("epic", files[0])), ...athenaRows(await read("athena", files[1]))];
   for (const platform of Object.keys(platforms)) {
     if (rows.filter((row) => row[0] === platform).length < 500) throw Error("The " + platforms[platform] + " list looks incomplete. The saved list was kept.");
   }
-  fs.writeFileSync(file, gzipSync(JSON.stringify({ built: new Date().toISOString().slice(0, 10), rows }), { level: 9 }));
-  console.log(rows.length + " health systems · " + rows.reduce((sum, row) => sum + row[4].length, 0) + " locations · " + (fs.statSync(file).size / 1e6).toFixed(1) + " MB");
+  // Written whole, then swapped in, so a search never reads half a file.
+  fs.writeFileSync(to + ".part", gzipSync(JSON.stringify({ built: new Date().toLocaleDateString("en-CA"), rows }), { level: 9 }));
+  fs.renameSync(to + ".part", to);
+  return { systems: rows.length, locations: rows.reduce((sum, row) => sum + row[4].length, 0) };
+}
+// Keeps the list no older than a week, in the background. The vendors' files are hundreds of megabytes,
+// so a worker thread reads them and the app keeps answering. Only the whole lists are downloaded, so nobody
+// learns which hospital a patient looks for.
+export function keepFresh(folder, { days = 7, wait = 60 * 1000, every = 24 * 60 * 60 * 1000, update = (to) => inWorker(to) } = {}) {
+  fresh = path.join(folder, name);
+  saved = cache = undefined;
+  let running = false;
+  const check = async () => {
+    const age = (Date.now() - Date.parse(current().built)) / 86400000;
+    if (running || age < days) return false;
+    running = true;
+    try {
+      const made = await update(fresh);
+      saved = cache = undefined;
+      // Index it now, not during the patient's next search.
+      setImmediate(load);
+      console.log("Health system list updated: " + made.systems + " health systems · " + made.locations + " locations.");
+      return true;
+    } catch (error) {
+      // Tried again the next day. The list already here keeps working.
+      console.error("The health system list was not updated. The saved one is still used.", error.message);
+      return false;
+    } finally {
+      running = false;
+    }
+  };
+  setTimeout(check, wait).unref();
+  setInterval(check, every).unref();
+  return check;
+}
+const inWorker = (to) => new Promise((resolve, reject) => {
+  const worker = new Worker(new URL(import.meta.url), { workerData: { directoryTo: to } });
+  worker.once("message", ({ made, error }) => made ? resolve(made) : reject(Error(error)));
+  worker.once("error", reject);
+  worker.once("exit", (code) => code && reject(Error("The update stopped.")));
+});
+if (!isMainThread && workerData?.directoryTo) {
+  build(workerData.directoryTo).then((made) => parentPort.postMessage({ made }), (error) => parentPort.postMessage({ error: error.message }));
+}
+
+// A worker thread also sees this file as the one run, so only the main thread rebuilds the shipped list.
+if (isMainThread && process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Pass two saved files to rebuild without downloading them again.
+  const made = await build(shipped, { files: process.argv.slice(2, 4) });
+  console.log(made.systems + " health systems · " + made.locations + " locations · " + (fs.statSync(shipped).size / 1e6).toFixed(1) + " MB");
 }

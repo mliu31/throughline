@@ -5,16 +5,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { checkContact } from "./drafts.mjs";
+import { listRows } from "./directory.mjs";
 import { findContacts, fromPage, parsePage, readPage, sameOnPage } from "./finder.mjs";
 import { homePage, nameKey } from "./websites.mjs";
 
 const folder = path.dirname(fileURLToPath(import.meta.url)), file = path.join(folder, "records-offices.json.gz");
 const unpack = (from) => JSON.parse(gunzipSync(fs.readFileSync(from)).toString("utf8"));
-let systems, offices;
+let offices;
 // Where a hospital is, from the same list the patient picked it from.
 export function placeOf(name, issuer) {
-  systems ||= unpack(path.join(folder, "health-systems.json.gz")).rows;
-  const key = nameKey(name), same = systems.filter((row) => nameKey(row[2]) === key), row = same.find((item) => item[1] === issuer) || (same.length === 1 && !issuer ? same[0] : undefined);
+  const key = nameKey(name), same = listRows().filter((row) => nameKey(row[2]) === key), row = same.find((item) => item[1] === issuer) || (same.length === 1 && !issuer ? same[0] : undefined);
   return row ? describe(row) : { states: [], cities: [], sites: [] };
 }
 const describe = ([, , , states, sites]) => ({ states: states ? states.split(", ") : [], cities: [...new Set(sites.map(([, where]) => where.split(", ")[0]).filter(Boolean))], sites: sites.map(([site]) => site) });
@@ -36,7 +36,7 @@ export async function officeFor(name, { issuer = "", website = "", read = readPa
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const rows = unpack(path.join(folder, "health-systems.json.gz")).rows.filter(([platform]) => platform === "epic"), found = [], reasons = {};
+  const rows = listRows().filter(([platform]) => platform === "epic"), found = [], reasons = {};
   let next = 0;
   await Promise.all(Array.from({ length: 16 }, async () => {
     while (next < rows.length) {

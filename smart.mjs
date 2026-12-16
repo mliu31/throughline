@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
-import { connectionId } from "./directory.mjs";
+import { athenaPractice, connectionId } from "./directory.mjs";
 import { chartTypes, edge, normalize, rtypes, sandboxSourceNames, vendors } from "./model.mjs";
 const states = new Map(), previews = new Map();
 // Epic needs a category, or a document type, on most searches. Each value comes from its API specification.
@@ -32,6 +32,15 @@ const required = {
 const searchesFor = (sandbox) => sandbox ? epicSearches : Object.fromEntries(Object.entries(epicSearches)
   .map(([type, searches]) => [type, searches.filter((search) => !beyondStandard.searches[type]?.includes(search))]));
 const nonce = () => randomBytes(32).toString("base64url");
+// athenahealth's shared FHIR server serves every practice. Signing in there lists each chart the patient's login reaches.
+// https://docs.athenahealth.com/api/guides/base-fhir-urls
+export const athenaShared = {
+  sandbox: "https://api.preview.platform.athenahealth.com/fhir/r4",
+  production: "https://api.platform.athenahealth.com/fhir/r4",
+};
+export const athenaLogin = { name: "athenahealth", platform: "athena", shared: true };
+// Records are kept under their sign-in address. A practice reached only through the shared server adds its number.
+const prefixFor = (platform, issuer, practice) => connectionId(platform, practice ? issuer + "#" + practice : issuer);
 // One registration with a vendor covers every hospital that uses it. A source from the directory names its platform.
 export function configuration(key, source) {
   const platform = source?.platform || key;
@@ -39,14 +48,16 @@ export function configuration(key, source) {
   const prefix = platform.toUpperCase();
   const sandbox = process.env.SMART_ENV === "sandbox";
   const bases = {
-    athena: "https://api.preview.platform.athenahealth.com/fhir/r4",
+    athena: athenaShared.sandbox,
     epic: "https://fhir.epic.com/interconnect-fhir-oauth/api/FHIR/R4",
   };
+  // The shared server is the vendor's own, so it takes the test registration in test mode.
+  const shared = platform === "athena" && (source?.shared || Object.values(athenaShared).includes(source?.issuer));
   return {
     platform,
-    issuer: source?.platform ? source.issuer : sandbox ? bases[platform] : vendors[platform].issuer,
+    issuer: shared ? athenaShared[sandbox ? "sandbox" : "production"] : source?.platform ? source.issuer : sandbox ? bases[platform] : vendors[platform].issuer,
     // A sandbox registration is not valid at a real hospital.
-    client: sandbox && source?.platform ? undefined : process.env[prefix + "_CLIENT_ID"],
+    client: sandbox && source?.platform && !shared ? undefined : process.env[prefix + "_CLIENT_ID"],
     sandbox,
   };
 }
@@ -131,7 +142,7 @@ export async function begin(sourceKey, session, redirect, source) {
   const serviceRequests = requested.has("ServiceRequest");
   const charts = Object.keys(chartTypes).filter((type) => key === "epic" ? epicCharts.includes(type) : requested.has(type));
   const state = remember(states, {
-    key, sourceKey, name: source?.name || vendors[key].name, session, redirect, client, issuer, token, verifier, oidNonce, sandbox, serviceRequests, charts,
+    key, sourceKey, name: source?.name || vendors[key].name, shared: !!source?.shared, practice: source?.practice, session, redirect, client, issuer, token, verifier, oidNonce, sandbox, serviceRequests, charts,
     jwks: conf.jwks_uri, oidIssuer: conf.issuer,
   });
   if (key === "athena") auth.searchParams.set("nonce", oidNonce);
@@ -153,9 +164,8 @@ export function localRef(reference, issuer) {
   if (!reference) return "";
   const url = URL.parse(reference, issuer + "/");
   if (!url) return "";
-  const bases = issuer.startsWith("https://api.platform.athenahealth.com/")
-    ? [issuer, "https://api.platform.athenahealth.com/fhir/r4"]
-    : [issuer];
+  const shared = Object.values(athenaShared).find((base) => issuer.startsWith(new URL(base).origin + "/"));
+  const bases = shared ? [issuer, shared] : [issuer];
   const base = bases.find((b) => url.href.startsWith(b + "/"));
   return base ? url.href.slice(base.length + 1) : "";
 }
@@ -285,6 +295,7 @@ export async function receive(query, session) {
     }),
   });
   const pid = grant.patient;
+  let chartPractice;
   if (!resourceId.test(pid || "") || !grant.access_token) {
     throw Error("No patient context was granted.");
   }
@@ -313,9 +324,13 @@ export async function receive(query, session) {
       claims.iss !== s.oidIssuer || claims.nonce !== s.oidNonce || ![claims.aud].flat().includes(s.client) ||
       !(claims.exp > Date.now() / 1000) || (claims.azp && claims.azp !== s.client)
     ) throw Error("Invalid identity token context.");
-    // athenahealth puts the practice number in its address and in each patient ID. They must agree.
-    const practice = /\/(\d+)\/brand\//.exec(s.issuer)?.[1];
-    if (!s.sandbox && !(practice && pid.startsWith("a-" + practice + ".E-"))) {
+    // athenahealth puts the practice number in each patient ID, and in a practice's own address. They must agree.
+    chartPractice = /^a-(\d+)\.E-/.exec(pid)?.[1];
+    if ((s.shared || !s.sandbox) && (!chartPractice || (grant.ah_practice && grant.ah_practice !== "a-1.Practice-" + chartPractice))) {
+      throw Error("athenahealth did not say which practice this chart belongs to.");
+    }
+    const practice = s.practice || /\/(\d+)\/brand\//.exec(s.issuer)?.[1];
+    if (!s.sandbox && !s.shared && practice !== chartPractice) {
       throw Error("Select the " + s.name + " patient chart in athenahealth.");
     }
   }
@@ -324,7 +339,11 @@ export async function receive(query, session) {
   if (patient.id !== pid || patient.resourceType !== "Patient") throw Error("Patient context mismatch.");
   const name = patient.name?.[0],
     display = name?.text || [...(name?.given || []), name?.family].filter(Boolean).join(" ") || pid;
-  const prefix = connectionId(s.key, s.issuer);
+  // A chart chosen at the shared server is filed under its practice. Test mode keeps the vendor's test system.
+  const home = s.shared && !s.sandbox ? athenaHome(chartPractice, patient, grant) : null;
+  const sourceKey = home ? prefixFor("athena", home.issuer, home.practice) : s.shared ? "athena" : s.sourceKey;
+  const filedIssuer = home?.issuer || s.issuer, filedPractice = home ? home.practice : s.practice;
+  const prefix = prefixFor(s.key, filedIssuer, filedPractice);
   const records = new Map(), coverage = {}, refusals = {}, notices = {}, links = [], budget = { remaining: 50 * 1024 * 1024 };
   const categories = s.key === "epic" ? searchesFor(s.sandbox) : {};
   const searchTypes = [...Object.keys(rtypes).filter((type) => type !== "ServiceRequest" || s.serviceRequests), ...s.charts];
@@ -354,7 +373,7 @@ export async function receive(query, session) {
           const notice = outcomeText(r, 4000);
           if (notice) notices[label] = [...new Set([...notices[label] || [], notice])];
           if (!r || r.resourceType !== t) continue;
-          const n = belongsTo(r, s.issuer, pid) && normalize(r, s.sourceKey, prefix);
+          const n = belongsTo(r, s.issuer, pid) && normalize(r, sourceKey, prefix);
           if (!n) {
             skipped++;
             continue;
@@ -401,7 +420,7 @@ export async function receive(query, session) {
           !belongsTo(r, s.issuer, pid)) {
         throw Error("Referenced resource context mismatch");
       }
-      const n = normalize(r, s.sourceKey, prefix);
+      const n = normalize(r, sourceKey, prefix);
       n.searches = [lookup.label];
       records.set(n.id, n);
     }));
@@ -431,8 +450,11 @@ export async function receive(query, session) {
   }
   const key = remember(previews, {
     session,
-    source: s.sourceKey,
-    issuer: s.issuer,
+    source: sourceKey,
+    platform: s.key,
+    issuer: filedIssuer,
+    practice: filedPractice,
+    create: home,
     sandbox: s.sandbox,
     pid,
     display,
@@ -446,14 +468,31 @@ export async function receive(query, session) {
   });
   return key;
 }
+// Where a chart from the shared server belongs: its practice's entry in the list, or a new health system.
+function athenaHome(practice, patient, grant) {
+  const refs = [grant.ah_brand, grant.ah_chart_sharing_group, ...(patient.extension || []).map((e) => e.valueReference?.reference)];
+  const ids = (kind) => [...new Set(refs.map((ref) => new RegExp("^(?:Organization/)?a-" + practice + "\\." + kind + "-(\\d+)$")
+    .exec(typeof ref === "string" ? ref : "")?.[1]).filter((id) => id && id !== "0"))];
+  const brands = ids("Brand"), groups = ids("CSG");
+  const listed = athenaPractice({ practice, brands, groups });
+  if (listed) return listed;
+  const name = patient.managingOrganization?.display || "athenahealth practice " + practice;
+  const site = brands.length === 1 && groups.length === 1 &&
+    "https://api.platform.athenahealth.com/" + practice + "/brand/" + brands[0] + "/csg/" + groups[0] + "/fhir/r4";
+  return { name, vendor: "athenahealth", platform: "athena", ...(site ? { issuer: site } : { issuer: athenaShared.production, practice }) };
+}
 export function preview(key, session) {
   const s = previews.get(key);
   if (!s || s.until < Date.now() || s.session !== session) throw Error("Import preview expired.");
   return { name: s.display, dob: s.dob, source: s.source, count: s.records.length, coverage: s.coverage };
 }
 export function confirm(key, session, db) {
-  const s = consume(previews, key, session), src = db.sources[s.source];
+  const s = consume(previews, key, session);
   if (db.demo) throw Error("Live records require a separate personal workspace.");
+  // A practice reached through athenahealth's shared server may already be in the list, or may be new.
+  const same = (source) => source.platform === "athena" && source.issuer === s.issuer && source.practice === s.practice;
+  const id = s.create ? Object.keys(db.sources).find((k) => same(db.sources[k])) || s.source : s.source;
+  const src = db.sources[id] || (s.create && { ...s.create, mode: "Unconnected", lastSync: null });
   if (!src) throw Error("This health system was removed. Add it again to connect.");
   if (src.patientId && (src.patientId !== s.pid || src.issuer !== s.issuer)) {
     throw Error("This source is already bound to another patient or issuer.");
@@ -467,8 +506,10 @@ export function confirm(key, session, db) {
   if (!s.records.length && Object.values(s.coverage).every((x) => x.includes("incomplete"))) {
     throw Error("No resource searches completed.");
   }
-  const nodes = new Map(db.nodes.map((n) => [n.id, n]));
+  db.sources[id] = src;
+  const nodes = new Map(db.nodes.map((n) => [n.id, n])), added = s.records.filter((n) => !nodes.has(n.id)).length;
   for (const n of s.records) {
+    n.source = id;
     // A file that opened last time stays, even when this import could not open it.
     const earlier = nodes.get(n.id)?.attachments || [];
     n.attachments = n.attachments?.map((a, i) => !a.available && earlier[i]?.available && earlier[i].title === a.title ? earlier[i] : a);
@@ -493,4 +534,6 @@ export function confirm(key, session, db) {
   });
   if (db.patient === "My workspace") db.patient = s.display;
   if (s.dob && !db.birthDate) db.birthDate = s.dob;
+  // What the import summary shows.
+  return { source: id, platform: s.platform, count: s.records.length, added, incomplete: Object.values(s.coverage).some((x) => x.includes("incomplete")) };
 }

@@ -24,13 +24,13 @@ The personal workspace starts with [Records](http://localhost:5173/?source=all).
 2. Open **Dizziness on standing → Prepare visit brief**. The chart records a 10 mg prescription. The patient reports taking 5 mg. The two assessments consider different explanations and leave the cause open.
 3. Edit the brief and select **Share selection**. Choose sections, source excerpts, and an expiry. Open the link in a separate browser session. Revoke it under **Visit briefs**.
 4. **Add entry** accepts a problem before a diagnosis or system is known. Save a note ahead of a visit and later use **Link a record**. **My journal** also supports reviewing, editing, discarding, and approving a consented synthetic transcript draft.
-5. Under **Records → Add data**, choose **Paper record** to import a PDF, JPEG, or PNG and optionally transcribe a source excerpt. The original scan is retained. Choose the hospital it came from, or name a new one. The file is kept under that source with an **Imported manually** tag. Open any record and pick another hospital in **Health system**, such as the clinic that ordered it. **Show locally** opens where the record is saved.
+5. Under **Records → Add Data → Import Data**, choose **Paper Record** to import a PDF, JPEG, or PNG and optionally transcribe a source excerpt. The original scan is retained. Choose the hospital it came from, or name a new one. The file is kept under that source with an **Imported manually** tag. Open any record and pick another hospital in **Health system**, such as the clinic that ordered it. **Show locally** opens where the record is saved.
 
 The area selector groups patient-friendly body systems separately from specialties that span the body, such as oncology and psychiatry. Areas appear on a problem’s graph when its records have a link to them. The navigation vocabulary draws on [MedlinePlus Health Topics](https://medlineplus.gov/healthtopics.html) and the [ABIM Internal Medicine blueprint](https://www.abim.org/Media/h5whkrfe/internal-medicine.pdf).
 
 ## Connection evidence
 
-Public SMART discovery returned authorization and token endpoints with S256 PKCE at all four endpoints below. The local test suite covers both vendors with mocks. On December 11, 2026, an authenticated Epic sandbox import saved 299 unique records for a synthetic patient. That import used the narrower authorization request `launch/patient patient/Patient.read` after the initial request failed. The default request later reached sign-in, but the reconnect ended before a second import. The athenahealth authenticated preview read and both production reads remain unverified.
+Public SMART discovery returned authorization and token endpoints with S256 PKCE at all four endpoints below. The local test suite covers both vendors with mocks. On December 11, 2026, an authenticated Epic sandbox import saved 299 unique records for a synthetic patient. That import used the narrower authorization request `launch/patient patient/Patient.read` after the initial request failed. The default request later reached sign-in, but the reconnect ended before a second import. Both production reads remain unverified. On December 15, 2026, an athenahealth preview import through the shared server saved 938 records for its test patient (see below).
 
 | Target | SMART discovery | Clinical data used in this build |
 | --- | --- | --- |
@@ -38,6 +38,30 @@ Public SMART discovery returned authorization and token endpoints with S256 PKCE
 | Campbell Clinic Orthopaedics, Memphis | [Production metadata](https://api.platform.athenahealth.com/1366/brand/1/csg/21/fhir/r4/.well-known/smart-configuration) and [athenahealth preview metadata](https://api.preview.platform.athenahealth.com/fhir/r4/.well-known/smart-configuration) responded | Synthetic athenahealth-shaped FHIR and assessment text |
 
 The Epic directory lists UW Health under organization 827. The federal Lantern organization feed lists Campbell Clinic East Memphis, Germantown, and Collierville at athena practice 1366, brand 1, chart-sharing group 21. The connector uses this site-specific audience and checks the returned production patient context before reading clinical data. [Epic endpoint directory](https://open.epic.com/MyApps/endpoints) · [Lantern organization directory](https://lantern.healthit.gov/?tab=downloads_tab) · [Campbell Clinic patient portal](https://www.campbellclinic.com/about-campbell-clinic/patient-portal/) · [athenahealth patient IDs](https://docs.athenahealth.com/api/fhir-r4/patient)
+
+### One athenahealth sign-in for every practice
+
+athenahealth runs one FHIR server for all of its practices, and each practice also has its own address. **Records → Add Data → Health System → athenahealth** signs in at the shared server. The patient chooses a chart, and the app files it under the practice named in the patient ID. After each import, the app says where the records came from and offers another athenahealth practice or an Epic hospital. Each practice's own **Connect** button still works.
+
+Checked on December 15, 2026, in athenahealth's preview, with its published PHR test patient (Jake Medlock, practice 80000) and this app's preview client:
+
+| Question | Answer | Evidence |
+| --- | --- | --- |
+| Can a patient app use the shared server as `aud`? | Yes | **Verified.** Sign-in with `aud=https://api.preview.platform.athenahealth.com/fhir/r4` returned a code and a token. The production shared server and Campbell Clinic's own address answer discovery with the same sign-in server, token endpoint and keys. **Docs:** `aud` may name a practice, brand or group, "or none of the above to indicate a global login". |
+| Does athenahealth show a chart picker? | Yes | **Verified.** After sign-in, a page titled "Select a health record" lists the charts linked to the login, under each organization's name. The test login has one chart, so a list from several practices was not seen. The page also said it "Could not confirm access to additional health records." **Docs:** not described. |
+| Is the token for one patient at one practice? | Yes | **Verified.** The token response held `patient: a-80000.E-14545`, `ah_practice: a-1.Practice-80000` and `ah_brand: a-80000.Brand-0`. The access token names the shared server as its audience. **Docs:** patient IDs are `a-{practiceid}.E-{enterpriseid}`, and a standalone launch returns one `patient`. |
+| Does a token from the shared server read at a practice's own address? | Unknown | **Verified:** a token from the shared server reads the chart at the shared server (938 records, below). **Not verified:** reads at a practice's own address, which the app never makes with that token. **Docs:** the shared server serves data for every practice and is the certified (g)(10) address. |
+| Does a second sign-in reuse the session? | Yes, for 10 idle minutes | **Verified.** Six later sign-ins in the same browser skipped the password and went straight to the chart picker. **Docs:** the login session ends after 10 minutes of idle time, and the logout endpoint ends it sooner. |
+
+A practice's own address narrows the picker to that organization. With `aud` set to `https://api.preview.platform.athenahealth.com/80000/brand/1/csg/1/fhir/r4`, the same login was told it has no records there.
+
+**Why the first preview sign-ins failed.** Any request with a resource scope ended in `access_denied`: "Policy evaluation failed for this request, please check the policy configurations." athenahealth refuses the whole request when any requested scope is not approved for the app. The preview app had 7 of the 16 scopes in `ATHENA_SCOPES` approved, without `patient/Patient.read`. Once all 16 were added under **Scopes → Edit Scopes** in the athenaConnect developer console, the next sign-in was granted.
+
+**Verified import, December 15, 2026.** One sign-in at the shared preview server, choosing Jake Medlock's chart, saved 938 records with no refusals: 12 visits, 527 results, 169 documents, 67 orders, 43 conditions, 42 reports, 35 medications, 10 goals, 6 procedures, 5 devices, 4 allergies, 4 vaccines, 1 care plan and 1 care team. Every search was read from the shared server.
+
+How a chart is filed: the practice number comes from the patient ID and must match `ah_practice`. The brand comes from `ah_brand`, and the chart-sharing group from the Patient's athenahealth extensions. The app looks the practice up in `health-systems.json.gz`. A practice with one listed address, or one address that fits the brand and group, uses that entry, so a Campbell Clinic chart lands under Campbell Clinic. Any other chart becomes a new health system, named from the Patient's managing organization. Its **Connect** button signs in at the shared server and accepts only that practice's chart. In test mode the chart goes to the test health system.
+
+[Authorize endpoint](https://docs.athenahealth.com/api/guides/authorize-endpoint) · [Token endpoint](https://docs.athenahealth.com/api/guides/token-endpoint) · [Logout and other OAuth endpoints](https://docs.athenahealth.com/api/guides/additional-oauth-endpoints) · [FHIR base URLs](https://docs.athenahealth.com/api/guides/base-fhir-urls) · [Patient IDs](https://docs.athenahealth.com/api/fhir-r4/patient) · [Onboarding and the PHR test patient](https://docs.athenahealth.com/api/guides/onboarding-overview) · [Patient app scopes](https://docs.athenahealth.com/api/guides/authorization-overview)
 
 ### Which Epic APIs to register
 
@@ -84,9 +108,13 @@ The patient preview displays identity details and the number of records retrieve
 
 ### Add a hospital or clinic
 
-In production mode, a new personal workspace starts empty. Choose **Records → Add health system** and search by name or city. One client ID per vendor is meant to cover every hospital on that vendor, so nothing is configured per hospital. A hospital can still refuse the app until the vendor has sent it the registration. Each hospital needs its own portal sign-in, and refreshing needs another.
+In production mode, a new personal workspace starts empty. Choose **Records → Add Data → Health System**, then **Epic MyChart** or **athenahealth**. Epic MyChart asks you to find your hospital by name or city, and **Connect** goes straight to its MyChart sign-in. athenahealth signs in once and lists every practice that holds your chart. One client ID per vendor is meant to cover every hospital on that vendor, so nothing is configured per hospital. A hospital can still refuse the app until the vendor has sent it the registration. Each hospital needs its own portal sign-in, and refreshing needs another. athenahealth practices can share one: see [One athenahealth sign-in for every practice](#one-athenahealth-sign-in-for-every-practice).
 
-The search runs on this computer against `health-systems.json.gz`. It holds the lists that [Epic](https://open.epic.com/Endpoints/Brands) and [athenahealth](https://service-base-urls.api.fhir.athena.io/athena-fhir-service-base-urls.json) publish: 24,872 health systems and practices on December 13, 2026. Organizations that share one sign-in address count as one connection. Places on other records systems are not in the list. This downloads both lists again (about 230 MB) and rebuilds it:
+The search runs on this computer against `health-systems.json.gz`. It holds the lists that [Epic](https://open.epic.com/Endpoints/Brands) and [athenahealth](https://service-base-urls.api.fhir.athena.io/athena-fhir-service-base-urls.json) publish: 24,872 health systems and practices on December 13, 2026. Organizations that share one sign-in address count as one connection. Places on other records systems are not in the list.
+
+The running app keeps the list up to date by itself. When its copy is more than a week old, it downloads both lists again (about 230 MB) in the background and keeps the result in the data folder. The app keeps answering while it does. If a download fails or a list looks cut short, the current list stays in use and the app tries again the next day. Only the whole lists are downloaded, so nobody learns which hospital you search for. Set `DIRECTORY_REFRESH=off` to keep the shipped list.
+
+This rebuilds the list that ships with the app:
 
 ```powershell
 npm.cmd run directory
@@ -98,7 +126,7 @@ For production, set `SMART_ENV=production` and use the registered production IDs
 
 ## Add a paper record
 
-Choose **Records**, **Add data**, then **Paper record**, and pick a PDF or a photo. The form fills in the date, clinician and place from labels on the page, such as “Date of Service” or “Facility”. Each one shows the line it came from. Check them, change what is wrong, then add the record.
+Choose **Records**, **Add Data**, **Import Data**, then **Paper Record**, and pick a PDF or a photo. The form fills in the date, clinician and place from labels on the page, such as “Date of Service” or “Facility”. Each one shows the line it came from. Check them, change what is wrong, then add the record.
 
 Fixed rules in `paper.mjs` choose the details. A detail with no label stays blank. Two different answers become a choice. The first 20 pages are read.
 
@@ -108,7 +136,7 @@ Every word on the page is saved with the record and shown under **Full text** wh
 
 ## Add original scans
 
-Portals share the report and rarely the pictures. Hospitals hand over the original DICOM files on a disc, in a folder, or in a ZIP. In the personal workspace, choose **Records → Add data → Scans** and give it the whole thing. The viewer programs and other extras on a disc are ignored.
+Portals share the report and rarely the pictures. Hospitals hand over the original DICOM files on a disc, in a folder, or in a ZIP. In the personal workspace, choose **Records → Add Data → Import Data → Scans** and give it the whole thing. The viewer programs and other extras on a disc are ignored.
 
 Check the list before saving. Each scan shows its name, date, hospital and the patient name in the file. A scan with a different birth date starts unchecked. A scan joins its report when the scan number or order number matches. Otherwise a report of the same type on the same day is suggested, and the patient decides. Reports that arrive later join only when a number matches.
 
@@ -134,7 +162,7 @@ A hospital appears in the run only after its vendor's client ID is set. See the 
 
 ## Request records from hospitals
 
-Use this for anything a portal does not share, such as original scans and old charts. In the personal workspace, choose **Records → Add data → Request records by letter**. Pick the hospitals, add any others by name, fill in your details once and sign. throughline writes one PDF letter per hospital. Nothing is sent until you send it.
+Use this for anything a portal does not share, such as original scans and old charts. In the personal workspace, choose **Records → Add Data → Request Records by Letter**. Pick the hospitals, add any others by name, fill in your details once and sign. throughline writes one PDF letter per hospital. Nothing is sent until you send it.
 
 Each letter asks for copies under the HIPAA right of access ([45 CFR 164.524](https://www.law.cornell.edu/cfr/text/45/164.524)). It can list the scans that have a report here but no pictures.
 
@@ -220,4 +248,4 @@ Share URLs are immutable snapshots of the selected material, valid for 1, 7, or 
 
 Run node server.mjs with Node 22.13+ and open http://localhost:5173/?wrapped or select Wrapped in the navigation. The sample workspace has a 2025 recovery note and a separate fictional 14-card example in the year selector. Personal recaps only use your saved records. A completed encounter is a finished FHIR Encounter or a visit you confirmed. Different source IDs remain separate, even if two systems describe the same visit. Service labels may differ from specialties. Clinicians are grouped by their displayed names. Gaps describe the available records only. Screenings and vaccines are illustrated in the example only.
 
-**Records → Add data** lets you add completed visits. If a health system search finds nothing, **Can’t find yours?** saves an integration request for a practice or EHR. Requests are stored in the current local profile and never submitted to a central service. This package contains no saved workspace data. Live vendor authorization still requires registration and testing.
+**Records → Add Data → Import Data → Past Visit** lets you add completed visits. If a health system search finds nothing, it offers to ask that place for your records by letter or to add a paper record. This package contains no saved workspace data. Live vendor authorization still requires registration and testing.

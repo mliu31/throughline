@@ -210,7 +210,7 @@ That July entry should be visible the next time you ask about your back. The app
 
 - **A paper chart arrives.** Attach a scan and check the transcription against the page. Two dated gym PT visits and a duplicate scan add two visits. The new dates may change the commute hypothesis. Show exactly what changed and let the patient revisit it.
 - **A portal catches up.** Link a private note written after a visit to the encounter that arrived later. Keep the original account, whether the problem improved, and whether you’d see that clinician again. Feedback stays private.
-- **A source is missing.** Show each practice’s coverage, last successful sync, and gaps. Distinguish an empty search from a disconnected practice or partial import. Draft a paper request and track the reply. When a search for a health system finds nothing, **Can’t find yours?** accepts either a practice or an EHR name. The study saves it locally and says “Nothing sent.”
+- **A source is missing.** Show each practice’s coverage, last successful sync, and gaps. Distinguish an empty search from a disconnected practice or partial import. Draft a paper request and track the reply. When a search for a health system finds nothing, offer a records request by letter to the place the patient typed, or a paper record.
 - **A year passes.** Open **Year in Review** for a scrollable recap or a quiet list. Explore completed visits by specialty, tap a count to see its visits, and choose your own milestones. “I sat through a movie again” can belong here even if no clinician heard about it. Mark partial years. Fewer appointments alone say nothing about recovery.
 
 ## When you want another person involved

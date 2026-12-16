@@ -191,9 +191,9 @@ export function requestScreens({ api, modal, form, field, input, textarea, actio
   }
   function cannotSend(request) {
     if (request.practice) return "<p>" + esc(request.hospital) + " is a test system, not a real hospital. There is nobody to send this letter to.</p>" +
-      '<div class="formactions">' + letterLink(request) + action("Delete letter", "requestDelete", "", "btn primary", request.id) + "</div>";
+      '<div class="popupfoot">' + letterLink(request) + action("Delete letter", "requestDelete", "", "btn primary", request.id) + "</div>";
     if (request.testPatient) return "<p>This letter has the sandbox test patient’s name, " + esc(request.person.name) + ". Write it again with your own name before you send it to a real hospital.</p>" +
-      '<div class="formactions">' + letterLink(request) + action("Write it with my name", "requestRewrite", "", "btn primary", request.id) + "</div>";
+      '<div class="popupfoot">' + letterLink(request) + action("Write it with my name", "requestRewrite", "", "btn primary", request.id) + "</div>";
   }
   async function send(request, kind = "request", byHand = false) {
     const title = { request: "Send to ", late: "Send overdue notice to ", incomplete: "Ask for missing records from " }[kind] + request.hospital, blocked = cannotSend(request);
@@ -201,13 +201,14 @@ export function requestScreens({ api, modal, form, field, input, textarea, actio
     if (kind === "request" && !byHand) {
       const { lookup } = request;
       // Offices move, so the page is read again on the day of sending.
-      if (state().canLookUp && lookup.date !== today() && !lookup.error && !lookup.looking) {
+      // Only a lookup from an earlier day. Comparing for a different day would loop if the clocks ever disagree.
+      if (state().canLookUp && !(lookup.date >= today()) && !lookup.error && !lookup.looking) {
         await api("request-find", { id: request.id });
         await reload();
         request = find(request.id);
       }
       if (request.lookup.looking) return modal(title, '<div data-looking="' + esc(request.id) + '"><p role="status"><b>Checking the hospital’s website</b> for its records email, fax number and online form. This usually takes a few seconds.</p>' +
-        '<div class="formactions">' + letterLink(request) + action("Type an address myself", "requestByHand", "", "textbtn", request.id) + "</div></div>");
+        '<div class="popupfoot">' + letterLink(request) + action("Type an address myself", "requestByHand", "", "btn", request.id) + "</div></div>");
     }
     const from = state().mailFrom, search = "https://duckduckgo.com/?" + new URLSearchParams({ q: request.hospital + " medical records request email fax" });
     const { contacts, lookup } = request, suggested = (method) => contacts.find((contact) => contact.method === method), last = request.sent.findLast((item) => item.to), online = suggested("online form");
@@ -287,7 +288,7 @@ export function requestScreens({ api, modal, form, field, input, textarea, actio
     requestLate: (id) => send(find(id), "late"),
     requestArrived: (id) => arrived(find(id)),
     requestExtended: (id) => modal("They asked for more time", "<p>HIPAA lets a hospital take up to 30 more days, once. It must write to you before the first deadline with the reason and the date it will finish.</p>" +
-      action("Add 30 days", "requestExtend", "", "btn primary", id)),
+      '<div class="popupfoot">' + action("Add 30 days", "requestExtend", "", "btn primary", id) + "</div>"),
     requestExtend: (id) => change({ id, action: "extended" }, "The due date moved by 30 days."),
     async requestFaxCheck(id) {
       const { status } = await api("request-fax-check", { id });
@@ -295,11 +296,11 @@ export function requestScreens({ api, modal, form, field, input, textarea, actio
       note({ sent: "Delivered. throughline is tracking the due date.", failed: "The fax did not go through." }[status] || "Not delivered yet. Click the link in your email if you have not.");
     },
     requestFaxCancel: (id) => modal("Cancel this fax?", "<p>Do not click the link in the email from GotFreeFax. Without your click, it sends nothing. Your letter stays here, and you can send it another way.</p>" +
-      action("Cancel fax", "requestFaxDrop", "", "btn primary", id)),
+      '<div class="popupfoot">' + action("Cancel fax", "requestFaxDrop", "", "btn primary", id) + "</div>"),
     requestFaxDrop: (id) => change({ id, action: "cancel-fax" }, "Fax cancelled. Do not click the emailed link."),
     requestDone: (id) => change({ id, action: "done" }, "Request finished."),
     requestReopen: (id) => change({ id, action: "reopen" }, "Request reopened."),
-    requestRemove: (id) => modal("Delete this letter?", "<p>The letter to " + esc(find(id).hospital) + " was not sent.</p>" + action("Delete letter", "requestDelete", "", "btn primary", id)),
+    requestRemove: (id) => modal("Delete this letter?", "<p>The letter to " + esc(find(id).hospital) + " was not sent.</p>" + '<div class="popupfoot">' + action("Delete letter", "requestDelete", "", "btn primary", id) + "</div>"),
     requestDelete: (id) => change({ id, action: "remove" }, "Letter deleted."),
   };
   const submits = {
@@ -340,7 +341,7 @@ export function requestScreens({ api, modal, form, field, input, textarea, actio
       const { email } = await api("request-fax", Object.fromEntries(data));
       await reload();
       modal("One more step", "<p><b>Open the email from GotFreeFax and click its link.</b> It went to " + esc(email) + ". Check your spam folder if you do not see it.</p><p>The fax goes out after you click. throughline then checks that it was delivered and starts the due date.</p>" +
-        '<div class="formactions">' + doneButton() + "</div>");
+        '<div class="popupfoot">' + doneButton() + "</div>");
     },
     async requestSite(data) {
       const id = data.get("id");

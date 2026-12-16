@@ -8,6 +8,7 @@
   --paper: #fffffb;
   --side: #183f35;
   --soft: #f3f5ee;
+  --hover: rgb(0 0 0 / 0.07);
   --fill: #e9eee5;
   --tint: #d9ebc9;
   --focus: var(--green);
@@ -43,6 +44,10 @@ button {
 button:disabled {
   opacity: 0.6;
 }
+button[aria-busy="true"] { cursor: progress; }
+button[aria-busy="true"]::after { content: ""; flex: none; width: 11px; height: 11px; margin-left: 8px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: busyspin .8s linear infinite; }
+@keyframes busyspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::after { animation: none; } }
 button:focus-visible, a:focus-visible, svg g:focus-visible {
   outline: 2px solid var(--focus);
 }
@@ -99,7 +104,7 @@ aside nav hr {
   font-weight: 650;
 }
 .navitem:hover:not(.on) {
-  background: #265044;
+  background: rgb(255 255 255 / 0.1);
 }
 .asidebottom {
   margin-top: auto;
@@ -215,10 +220,12 @@ small {
   justify-content: center;
   gap: 7px;
 }
+/* A white button has a green border and green words, like Refresh data. The main one is filled green. */
 .btn {
-  border: 1px solid #cbd5c9;
+  border: 1px solid var(--green);
   border-radius: var(--radius);
   background: var(--paper);
+  color: var(--green);
   padding: 9px 14px;
   font-weight: 600;
   font-size: 13px;
@@ -238,29 +245,23 @@ small {
   font-size: 13px;
   padding: 5px 0;
 }
+/* A link inside a sentence reads as part of it: the same size, in bold green. */
+p .textbtn { display: inline; padding: 0; min-height: 0; font: inherit; font-weight: 600; color: var(--green); vertical-align: baseline; }
+p .textbtn:hover { text-decoration: underline; }
 .iconbtn {
   width: 32px;
   height: 32px;
   border-radius: var(--radius);
 }
 .iconbtn:hover {
-  background: var(--fill);
+  background: var(--hover);
 }
 /* The popup's Done: a round checkmark, always at the bottom right. */
-.donebtn {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  margin-left: auto;
-  border-radius: 50%;
-  background: var(--green);
-  color: #fff;
-}
+/* The check that ends a popup. It looks like the other main buttons, with a check for a word. */
+.donebtn { justify-content: center; min-width: 64px; }
 .donebtn svg { stroke-width: 2.2; }
-.donebtn:hover { filter: brightness(1.12); }
-.formactions:has(> .donebtn) { align-items: center; margin-bottom: 0; }
+/* A popup's buttons sit at the bottom right, the main one last. */
+.popupfoot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 22px; }
 .explorer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(245px, 27%);
@@ -569,7 +570,6 @@ details[open] > .disclosure > svg { transform: rotate(90deg); }
 .pageactions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
 .recordactions { display: grid; gap: 5px; justify-items: end; }
 .recordactions small { color: var(--muted); }
-.recordactions .btn:not(.primary) { border-color: var(--green); color: var(--green); }
 /* Keep the title level with the buttons, not with the date above them. */
 .pageheading:has(.recordactions) { align-items: flex-end; }
 .record-edit-hint { color: var(--muted); font-size: 13px; margin: 0 0 15px; }
@@ -634,7 +634,7 @@ h3.timeline-group {
   border-block: 1px solid var(--line);
 }
 .timeline-entry { display: block; width: 100%; padding: 13px 20px; text-align: left; }
-.timeline-entry:hover { background: var(--soft); }
+.timeline-entry:hover { background: var(--hover); }
 .timeline-entry .visitmeta { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .apicall {
   display: grid;
@@ -714,9 +714,9 @@ button.filecard:hover { transform: translateY(-1px); border-color: var(--edge); 
 }
 .sourcevisit > summary::-webkit-details-marker, .unlinked-records > summary::-webkit-details-marker { display: none; }
 .sourcevisit > summary:focus-visible, .unlinked-records > summary:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
-.sourcevisit:not([open]) > summary:hover, .unlinked-records:not([open]) > summary:hover { background: var(--soft); }
+.sourcevisit:not([open]) > summary:hover, .unlinked-records:not([open]) > summary:hover { background: var(--hover); }
 .sourcevisit[open] > summary, .unlinked-records[open] > summary { background: var(--tint); }
-.sourcevisit[open] > summary:hover, .unlinked-records[open] > summary:hover { background: #cfe4bd; }
+.sourcevisit[open] > summary:hover, .unlinked-records[open] > summary:hover { background: var(--hover); }
 .sourcevisit[open] > summary :is(.visitmeta, .visit-count, .visitstatus, .visitdate.missing) {
   color: var(--record-active-meta);
 }
@@ -843,7 +843,8 @@ details[open] > summary .visit-chevron { transform: rotate(90deg); }
 form .scanpick { display: flex; gap: 10px; align-items: flex-start; margin: 0; font-size: 14px; }
 .scanpick input { width: auto; min-height: 0; margin: 3px 0 0; }
 .scanwarning { color: #8a3b12; }
-.healthsystems { list-style: none; margin: 8px 0; padding: 0; max-height: min(50vh, 420px); overflow-y: auto; }
+/* The list reaches the popup's right edge, so its scrollbar sits there. The scrollbar's room and the padding together match the popup's padding. */
+.healthsystems { list-style: none; margin: 8px -22px 8px 0; padding: 0 11px 0 0; max-height: min(50vh, 420px); overflow-y: auto; scrollbar-gutter: stable; }
 .healthsystems li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
 .healthsystems li + li { border-top: 1px solid var(--line); }
 .healthsystems li > div { min-width: 0; }
@@ -889,7 +890,7 @@ form .scanpick { display: flex; gap: 10px; align-items: flex-start; margin: 0; f
   cursor: grab;
   border-radius: var(--radius);
 }
-.record-move:hover, .record-move:focus-visible { background: var(--record-tint); }
+.record-move:hover, .record-move:focus-visible { background: var(--hover); }
 .record-move:active { cursor: grabbing; }
 .dragging-visit-record .sourcevisit > summary {
   outline: 1px dashed var(--green);
@@ -1056,6 +1057,11 @@ input[type="search"] {
   margin-bottom: 18px;
 }
 .formsubmit {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
   position: sticky;
   bottom: -22px;
   margin: 16px -22px -22px;
@@ -1063,7 +1069,10 @@ input[type="search"] {
   border-top: 1px solid var(--line);
   background: var(--paper);
 }
+/* A short popup needs no bar under it. */
+dialog [data-form="confirm"] .formsubmit { position: static; margin: 22px 0 0; padding: 0; border: 0; }
 .formsubmit .error {
+  flex-basis: 100%;
   margin: 0 0 10px;
 }
 .error:empty {
@@ -1415,7 +1424,7 @@ pre {
   align-items: center;
 }
 .pickerlist label { cursor: pointer; margin: 0; padding: 8px 5px; font-size: 14px; }
-.pickerlist label:hover { background: var(--soft); }
+.pickerlist label:hover { background: var(--hover); }
 .pickerlist input { width: 17px; height: 17px; margin: 0; accent-color: var(--green); }
 .pickeractions { justify-content: space-between; border-bottom: 1px solid var(--line); }
 .pickerlist > button { margin-top: 5px; }
@@ -1462,13 +1471,19 @@ label.choice small { display: block; color: var(--muted); }
 .requestfold summary::-webkit-details-marker { display: none; }
 .requestfold[open] summary svg { transform: rotate(90deg); }
 .records-start + .requests { margin-top: 28px; }
-a.btn:not(.primary) { color: var(--ink); }
+a.btn:not(.primary) { color: var(--green); }
 dialog :is([data-form="requestFax"], [data-form="requestEmail"], [data-form="requestSent"], [data-form="requestMissing"]) .formsubmit { position: static; margin: 0 0 22px; padding: 0; border: 0; background: none; }
 .gatherlist { list-style: none; margin: 0 0 18px; padding: 0; }
-.gatherlist li { display: flex; flex-wrap: wrap; gap: 2px 14px; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.gatherlist li { display: flex; flex-wrap: wrap; gap: 2px 14px; justify-content: space-between; padding: 11px 0; }
+/* A line sets one health system apart from the next. */
+.gatherlist > li + li { border-top: 1px solid var(--line); }
 .gatherlist span { color: var(--muted); }
 .gatherlist .failed span { color: #8a3b12; }
 .gatherlist li.done { flex-direction: column; }
+/* One health system is named in the title, so its counts start right under it. */
+.gatherlist:has(> li:only-child) { margin-bottom: 10px; }
+.gatherlist > li:only-child { padding: 0; }
+.gatherlist > li:only-child .gathercounts { margin-top: 0; }
 .gathercounts { margin: 4px 0 0; padding: 0; list-style: none; color: var(--muted); line-height: 1.6; }
 .gatherlist .gathercounts li { display: block; padding: 0; border: 0; }
 .gatherbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 18px; align-items: center; justify-content: space-between; padding: 6px 20px; background: var(--tint); }
@@ -1495,10 +1510,13 @@ dialog :is([data-form="requestFax"], [data-form="requestEmail"], [data-form="req
 .datachoices { list-style: none; margin: 0; padding: 0; }
 .datachoices li + li { border-top: 1px solid var(--line); }
 .datachoices button { display: flex; gap: 14px; align-items: center; width: 100%; padding: 13px 8px; border: 0; background: none; color: var(--ink); text-align: left; }
-.datachoices button:hover { background: var(--fill); }
+.datachoices button:hover { background: var(--hover); }
 .datachoices svg { flex: none; color: var(--green); }
 .datachoices strong, .datachoices small { display: block; }
 .datachoices small { color: var(--muted); }
+/* Under a menu: the ways out when no choice fits. */
+.choicefoot { margin: 14px 8px 0; }
+#healthsystem-count:empty { display: none; }
 /* Each health system is one card. A line across the card starts a new group. Rows inside a group are set apart by space alone. */
 .records-source-head h2 { font-size: 28px; }
 .records-source-head p { display: flex; flex-wrap: wrap; gap: 0 10px; margin-top: 5px; font-size: 13px; line-height: 1.5; }
@@ -1514,11 +1532,10 @@ dialog :is([data-form="requestFax"], [data-form="requestEmail"], [data-form="req
 .filedunder-save { display: none; }
 .filedunder.changed .filedunder-save { display: grid; justify-items: start; gap: 12px; margin-top: 10px; }
 .recordfiles { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
-dialog .meta .textbtn { min-height: 0; padding: 0; }
 /* The header keeps the full width. Only what is under it scrolls. */
 dialog:has([data-record]) { width: min(640px, 95vw); padding: 0; overflow: hidden; }
 dialog[open]:has([data-record]) { display: flex; flex-direction: column; }
-[data-record] { min-height: 0; padding: 20px 28px 26px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: oklch(80% 0.03 var(--hue)) transparent; }
+[data-record] { min-height: 0; padding: 20px 28px 26px; overflow-y: auto; }
 [data-record] > .rec-part:first-child { margin-top: 0; }
 .rec-foot + .error:empty { display: none; }
 .rec-foot + .error { margin: 0; padding: 10px 28px; }
@@ -1559,13 +1576,16 @@ dialog .rec-original { display: flex; justify-content: flex-end; margin: 10px 0 
 @media (max-width: 500px) { .rec-head { padding: 20px 18px 14px; } [data-record] { padding: 18px 18px 20px; } .rec-foot { padding: 14px 18px; } .rec-foot .filedunder { flex-basis: 100%; } .rec-show { width: 100%; } .rec-show .btn { flex: 1; } .rec-foot select { flex: 1; } }
 /* The button is wider than its X. Pull it out so the X itself lines up with the window's edge. */
 .dialoghead > [data-act="close"] { flex: none; margin: -8px -10px -8px 0; }
+/* The arrow back to the menu sits before the title, which takes the space between it and Close. */
+.dialoghead > .dialogback { flex: none; margin: -8px -4px -8px -10px; }
+.dialoghead > .dialogback + h2 { margin-right: auto; }
 /* A record's kind sits above its title, so its X goes up into the corner. */
 .rec-kind + .dialoghead > [data-act="close"] { margin-top: -32px; }
 [data-record] :is(.recordfiles .btn:not(.primary), .rec-original) svg { color: oklch(52% 0.1 var(--hue)); }
 .rec-links { list-style: none; margin: 0; padding: 0; }
 .rec-links li + li { border-top: 1px solid var(--line); }
 .rec-links button { display: grid; grid-template-columns: 15px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 38px; padding: 7px 0; border-radius: var(--radius); text-align: left; }
-.rec-links button:hover { background: oklch(97% 0.015 var(--hue)); }
+.rec-links button:hover { background: var(--hover); }
 .rec-links svg { color: oklch(52% 0.1 var(--hue)); }
 .rec-links span { font-weight: 550; overflow-wrap: anywhere; }
 .rec-links small { color: var(--muted); text-align: right; }

@@ -718,6 +718,153 @@ for (const provider of ["epic", "athena"]) {
   });
 }
 
+test("the health system list updates itself from the vendors and keeps the old one when that fails", async (t) => {
+  const folder = await mkdtemp(path.join(tmpdir(), "aster-directory-")), never = 2 ** 31 - 1;
+  t.after(async () => {
+    // Back to the shipped list for the other tests.
+    directory.keepFresh(path.join(folder, "none"), { wait: never, every: never });
+    await rm(folder, { recursive: true, force: true });
+  });
+  const lists = (count) => ({
+    epic: { entry: Array.from({ length: count }, (_, i) => [
+      { fullUrl: "urn:o" + i, resource: { resourceType: "Organization", name: "Lakeview Epic " + i, address: [{ state: "WI" }], endpoint: [{ reference: "urn:e" + i }] } },
+      { fullUrl: "urn:e" + i, resource: { resourceType: "Endpoint", status: "active", address: "https://epic" + i + ".example/R4" } },
+    ]).flat() },
+    athena: { entry: Array.from({ length: count }, (_, i) => [
+      { resource: { resourceType: "Endpoint", id: "a" + i, status: "active", address: "https://api.example/" + i + "/brand/1/fhir/r4" } },
+      { resource: { resourceType: "Organization", name: "Hillside Athena " + i, address: [{ city: "Memphis", state: "TN" }], endpoint: [{ reference: "Endpoint/a" + i }] } },
+    ]).flat() },
+  });
+  const vendor = (count, status = 200) => async (url) => ({ ok: status === 200, status, json: async () => lists(count)[url.includes("epic") ? "epic" : "athena"] });
+  const to = path.join(folder, "health-systems.json.gz");
+  await assert.rejects(directory.build(to, { get: vendor(3) }), /incomplete/);
+  assert.equal(existsSync(to), false, "a list cut short is never saved");
+  await assert.rejects(directory.build(to, { get: vendor(600, 503) }), /answered 503/);
+
+  let calls = 0, works = true;
+  const check = directory.keepFresh(folder, { days: 0, wait: never, every: never, update: (file) => { calls++; return works ? directory.build(file, { get: vendor(600) }) : Promise.reject(Error("offline")); } });
+  assert.equal(await check(), true);
+  assert.equal(directory.search("hillside athena 42")[0].name, "Hillside Athena 42");
+  assert.equal(directory.search("campbell clinic").length, 0, "the new list replaces the old one");
+  works = false;
+  assert.equal(await check(), false);
+  assert.equal(directory.search("lakeview epic 7")[0].name, "Lakeview Epic 7", "a failed update keeps the list already here");
+
+  const weekly = directory.keepFresh(folder, { wait: never, every: never, update: () => { calls++; return Promise.reject(Error("not due")); } });
+  assert.equal(await weekly(), false);
+  assert.equal(calls, 2, "a list from today is not downloaded again");
+});
+
+test("an athenahealth chart from the shared sign-in is matched to its practice by brand and chart-sharing group", () => {
+  const site = (p, b, c) => `https://api.platform.athenahealth.com/${p}/brand/${b}/csg/${c}/fhir/r4`;
+  const rows = [["athena", site(7, 1, 21), "River Clinic", "TN", []], ["athena", site(8, 1, 1), "Hill Clinic", "TN", []],
+    ["athena", site(8, 2, 5), "Lake Clinic", "TN", []], ["epic", "https://epic.example/R4", "Seven", "WI", []]];
+  assert.equal(directory.athenaPractice({ practice: "7" }, rows).issuer, site(7, 1, 21));
+  assert.equal(directory.athenaPractice({ practice: "8", brands: ["2"], groups: ["5"] }, rows).name, "Lake Clinic");
+  assert.equal(directory.athenaPractice({ practice: "8", groups: ["1"] }, rows).name, "Hill Clinic");
+  // Brand 0 says nothing. Two places are left, so neither is guessed.
+  assert.equal(directory.athenaPractice({ practice: "8", brands: ["0"] }, rows), null);
+  assert.equal(directory.athenaPractice({ practice: "9" }, rows), null);
+  // The Epic search lists only places on Epic.
+  const listed = directory.index(rows);
+  assert.deepEqual(directory.search("seven", listed, 20, "epic").map(({ name }) => name), ["Seven"]);
+  assert.deepEqual(directory.search("river clinic", listed, 20, "epic"), []);
+  assert.equal(directory.search("river clinic", listed).length, 1);
+  // The shipped list holds Campbell Clinic under practice 1366.
+  assert.deepEqual(directory.athenaPractice({ practice: "1366", brands: ["1"], groups: ["21"] }),
+    { name: "Campbell Clinic", vendor: "athenahealth", platform: "athena", issuer: vendors.athena.issuer });
+});
+
+test("one athenahealth sign-in at the shared server files each chosen chart under its own practice", async (t) => {
+  const saved = Object.fromEntries(["ATHENA_CLIENT_ID", "ATHENA_SCOPES", "SMART_ENV"].map((k) => [k, process.env[k]]));
+  process.env.ATHENA_CLIENT_ID = "unit-test";
+  process.env.ATHENA_SCOPES = "launch/patient patient/Patient.read patient/Encounter.read";
+  const orig = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = orig;
+    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  });
+  const identity = "https://auth.example", shared = smart.athenaShared;
+  const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  let launch, chart;
+  const reads = [];
+  globalThis.fetch = async (input, options = {}) => {
+    const u = new URL(input), json = (v) => Response.json(v);
+    if (u.pathname.endsWith("smart-configuration")) {
+      return json({ authorization_endpoint: identity + "/authorize", token_endpoint: identity + "/token", issuer: identity, jwks_uri: identity + "/keys" });
+    }
+    if (u.pathname === "/keys") return json({ keys: [{ ...publicKey.export({ format: "jwk" }), kid: "unit", use: "sig" }] });
+    if (u.pathname === "/token") {
+      const enc = (x) => Buffer.from(JSON.stringify(x)).toString("base64url"),
+        jwt = enc({ alg: "RS256", kid: "unit" }) + "." + enc({ iss: identity, aud: "unit-test", nonce: launch.searchParams.get("nonce"), exp: Date.now() / 1000 + 100 });
+      return json({ patient: chart.pid, ah_practice: chart.practice ?? "a-1.Practice-" + /^a-(\d+)/.exec(chart.pid)[1], ah_brand: chart.brand,
+        access_token: "fixture-bearer", id_token: jwt + "." + sign("RSA-SHA256", Buffer.from(jwt), privateKey).toString("base64url") });
+    }
+    reads.push(u.href);
+    if (u.pathname.endsWith("/Patient/" + chart.pid)) {
+      return json({ resourceType: "Patient", id: chart.pid, birthDate: "1952-01-28", name: [{ text: "Sample patient" }], extension: chart.extension || [],
+        ...(chart.organization ? { managingOrganization: { display: chart.organization } } : {}) });
+    }
+    const type = u.pathname.split("/").pop();
+    if (type === "Encounter") return json({ resourceType: "Bundle", entry: [{ resource: { resourceType: "Encounter", id: "visit-" + chart.pid, subject: { reference: "Patient/" + chart.pid } } }] });
+    return json({ resourceType: "Bundle", entry: [] });
+  };
+  const session = "shared-login-session", db = seed(true);
+  // Campbell Clinic is already in the list. The chart from it must land there, not in a copy.
+  const campbell = directory.connectionId("athena", vendors.athena.issuer);
+  db.sources[campbell] = { ...directory.athenaPractice({ practice: "1366" }), mode: "Unconnected", lastSync: null };
+  const signIn = async (source = smart.athenaLogin) => {
+    launch = new URL(await smart.begin("athena", session, "http://localhost:5173/oauth/callback", source));
+    return smart.receive(new URLSearchParams({ code: "fake-code", state: launch.searchParams.get("state") }), session);
+  };
+
+  chart = { pid: "a-1366.E-42", brand: "a-1366.Brand-1", extension: [{ url: "ahChartSharingGroup", valueReference: { reference: "Organization/a-1366.CSG-21" } }] };
+  const first = await signIn();
+  assert.equal(launch.searchParams.get("aud"), shared.production);
+  assert.ok(reads.every((url) => url.startsWith(shared.production + "/")), "the shared token reads the shared server");
+  assert.equal(smart.preview(first, session).source, campbell);
+  assert.deepEqual(smart.confirm(first, session, db), { source: campbell, platform: "athena", count: 1, added: 1, incomplete: true });
+  assert.equal(db.sources[campbell].patientId, "a-1366.E-42");
+  assert.ok(db.nodes.some((n) => n.source === campbell && n.id === campbell + "/Encounter/visit-a-1366.E-42"));
+
+  // A second practice the list does not know becomes a health system of its own.
+  chart = { pid: "a-424242.E-7", brand: "a-424242.Brand-0", organization: "Lakeside Family Medicine" };
+  const second = await signIn();
+  const filed = smart.confirm(second, session, db), lakeside = db.sources[filed.source];
+  assert.notEqual(filed.source, campbell);
+  assert.deepEqual([lakeside.name, lakeside.platform, lakeside.issuer, lakeside.practice, lakeside.patientId],
+    ["Lakeside Family Medicine", "athena", shared.production, "424242", "a-424242.E-7"]);
+  assert.ok(db.nodes.some((n) => n.source === filed.source && n.id.endsWith("/Encounter/visit-a-424242.E-7")));
+  assert.equal(db.sources[campbell].patientId, "a-1366.E-42", "the first practice keeps its own chart");
+
+  // Signing in again and choosing the same chart updates that health system.
+  const again = await signIn();
+  assert.equal(smart.confirm(again, session, db).source, filed.source);
+  assert.equal(Object.values(db.sources).filter((source) => source.practice === "424242").length, 1);
+
+  // Its own Connect button signs in at the shared server and accepts only that practice's chart.
+  await signIn(lakeside);
+  assert.equal(launch.searchParams.get("aud"), shared.production);
+  chart = { pid: "a-1366.E-42" };
+  await assert.rejects(signIn(lakeside), /Lakeside Family Medicine/);
+
+  // The token's practice must agree with the patient ID.
+  chart = { pid: "a-1366.E-42", practice: "a-1.Practice-99" };
+  await assert.rejects(signIn(), /which practice/);
+
+  // The per-practice address still refuses a chart from another practice.
+  chart = { pid: "a-424242.E-7" };
+  await assert.rejects(signIn(db.sources[campbell]), /Campbell Clinic/);
+
+  // Test mode signs in at the vendor's preview server and keeps the test system.
+  process.env.SMART_ENV = "sandbox";
+  chart = { pid: "a-80000.E-14545", brand: "a-80000.Brand-0" };
+  const practice = seed(true, true), test = await signIn();
+  assert.equal(launch.searchParams.get("aud"), shared.sandbox);
+  assert.deepEqual(smart.confirm(test, session, practice), { source: "athena", platform: "athena", count: 1, added: 1, incomplete: true });
+  assert.equal(practice.sources.athena.patientId, "a-80000.E-14545");
+});
+
 test("the health system list groups a vendor's locations by sign-in and finds them by name or city", () => {
   const epic = directory.epicRows({ entry: [
     { fullUrl: "urn:a", resource: { resourceType: "Organization", name: "North Health", address: [{ state: "WI" }], endpoint: [{ reference: "urn:e" }] } },
@@ -943,7 +1090,7 @@ test("one run signs in to each portal once, imports what is clearly the patient'
   }
   await writeFile(path.join(dir, "personal.json"), JSON.stringify(db));
   const child = spawn(process.execPath, ["--import", "data:text/javascript," + encodeURIComponent(portals), "server.mjs"], { env: { ...process.env, ASTER_DATA: dir, ASTER_PROFILE: "personal", SMART_ENV: "production",
-    EPIC_CLIENT_ID: "unit-test", EPIC_SCOPES: "", PORT: String(port), SHARE_PORT: String(await freePort()), VIEWER_PORT: String(await freePort()) }, stdio: ["ignore", "pipe", "pipe"] });
+    EPIC_CLIENT_ID: "unit-test", EPIC_SCOPES: "", DIRECTORY_REFRESH: "off", PORT: String(port), SHARE_PORT: String(await freePort()), VIEWER_PORT: String(await freePort()) }, stdio: ["ignore", "pipe", "pipe"] });
   t.after(async () => {
     const done = once(child, "exit");
     child.kill();
@@ -1500,6 +1647,7 @@ test("owner workflows, shared snapshot, expiration, revocation, and reader isola
       VIEWER_PORT: String(viewer),
       SHARE_BASE_URL: "",
       RECORDS_LOOKUP: "off",
+      DIRECTORY_REFRESH: "off",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });

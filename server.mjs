@@ -30,6 +30,8 @@ fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 const port = Number(process.env.PORT || 5173), readerPort = Number(process.env.SHARE_PORT || port + 1),
   viewerPort = Number(process.env.VIEWER_PORT || port + 2);
 const scanFolder = path.join(dir, "imaging"), scans = imaging.imports(scanFolder);
+// The list of health systems updates itself weekly from the vendors. Set DIRECTORY_REFRESH=off to keep the shipped one.
+if (process.env.DIRECTORY_REFRESH !== "off") directory.keepFresh(dir);
 // When a hand-added file arrived. Files saved before this was recorded use the date their copy was written.
 const touched = (n) => {
   if (n.importedAt) return n.importedAt;
@@ -46,24 +48,35 @@ function keepContacts(db, hospital, contacts) {
 }
 // Reads the hospital's own website. Set RECORDS_LOOKUP=off to never do that.
 const lookups = new Map(), canLookUp = process.env.RECORDS_LOOKUP !== "off";
-let lastLookup = Promise.resolve();
+// A website the patient typed while a lookup ran. It is read next, never dropped.
+const typedNext = new Map();
 function lookFor(key, { hospital, source }, website = "") {
   const name = hospital.toLowerCase();
-  if (!canLookUp || lookups.get(name)?.looking) return;
+  if (!canLookUp) return;
+  if (lookups.get(name)?.looking) {
+    if (website) typedNext.set(name, website);
+    return;
+  }
   lookups.set(name, { looking: true });
-  lastLookup = lastLookup.then(async () => {
-    try {
-      const kept = profiles[key].hospitalContacts?.[name], typed = website || kept?.typed || "";
-      const { contacts, ...answer } = await officeFor(hospital, { issuer: profiles[key].sources[source]?.issuer, website: typed }), next = structuredClone(profiles[key]);
-      // A page that cannot be read today does not erase what was found before.
-      (next.hospitalContacts ||= {})[name] = { ...answer, date: today(), ...(typed ? { typed } : {}), contacts: contacts.length || website ? contacts : kept?.contacts || [] };
-      save(key, next);
-      lookups.delete(name);
-    } catch (error) {
-      console.error("Records office lookup failed.", error.message);
-      lookups.set(name, { error: "The lookup did not finish. Try again." });
+  // Each hospital is looked up on its own, so one slow website does not hold up the others.
+  (async () => {
+    for (let typedNow = website; ; ) {
+      try {
+        const kept = profiles[key].hospitalContacts?.[name], typed = typedNow || kept?.typed || "";
+        const { contacts, ...answer } = await officeFor(hospital, { issuer: profiles[key].sources[source]?.issuer, website: typed }), next = structuredClone(profiles[key]);
+        // A page that cannot be read today does not erase what was found before.
+        (next.hospitalContacts ||= {})[name] = { ...answer, date: today(), ...(typed ? { typed } : {}), contacts: contacts.length || typedNow ? contacts : kept?.contacts || [] };
+        save(key, next);
+        if (!typedNext.has(name)) lookups.delete(name);
+      } catch (error) {
+        console.error("Records office lookup failed.", error.message);
+        if (!typedNext.has(name)) lookups.set(name, { error: "The lookup did not finish. Try again." });
+      }
+      typedNow = typedNext.get(name);
+      if (!typedNow) return;
+      typedNext.delete(name);
     }
-  });
+  })();
 }
 // Once the patient acts on a request, keep the agent's addresses and clear the draft.
 function settleDraft(db, id, hospital) {
@@ -80,7 +93,8 @@ const escape = (s) =>
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]),
   );
-const now = () => new Date().toISOString(), today = () => now().slice(0, 10);
+// The patient's own calendar day, as the browser counts it. UTC would be tomorrow every evening in America.
+const now = () => new Date().toISOString(), today = () => new Date().toLocaleDateString("en-CA");
 for (const key of ["demo", "personal"]) {
   const file = path.join(dir, key + ".json");
   profiles[key] = fs.existsSync(file) ? loadWorkspace(JSON.parse(fs.readFileSync(file, "utf8"))) : seed(key === "personal", process.env.SMART_ENV === "sandbox");
@@ -245,13 +259,15 @@ function state(db) {
     mailFrom: requests.mailAccount()?.user || "",
     sandbox: process.env.SMART_ENV === "sandbox",
     configured: Object.fromEntries(Object.entries(db.sources).map(([k, source]) => [k, !source.manual && !!smart.configuration(k, source).client])),
+    athenaLogin: !!smart.configuration("athena", smart.athenaLogin).client,
   };
 }
 function confirmImport(item, importKey, owner, db) {
   const before = item && db.nodes.filter((n) => n.source === item.id).length;
-  smart.confirm(importKey, owner, db);
+  const filed = smart.confirm(importKey, owner, db);
   imaging.linkScans(db);
   if (item) gather.imported(item, before, db);
+  return filed;
 }
 function setVisitStory(db, visitId, b) {
   const story = Object.fromEntries(["complaint", "diagnosis", "treatment"].map(key => [key, txt(b[key], 2000)]).filter(([, text]) => text));
@@ -264,7 +280,8 @@ function makeEntry(db, b) {
     id: randomUUID(),
     kind,
     title: required(txt(b.title, 140)),
-    text: required(txt(b.text)),
+    // A visit can be just a place and a day. A note or a problem needs words.
+    text: kind === "visit" ? txt(b.text) : required(txt(b.text)),
     date: date(b.date),
     author: db.patient,
     source: "journal",
@@ -272,7 +289,7 @@ function makeEntry(db, b) {
   if (kind === "visit") {
     if (n.date > today() || new Date(n.date).toISOString().slice(0,10) !== n.date || b.attended !== "yes") throw Error("Confirm a completed visit on a valid past or current date.");
     n.completed = true;
-    n.specialty = required(txt(b.specialty, 100));
+    n.specialty = txt(b.specialty, 100);
     n.mode = ["Virtual","In person"].includes(b.mode) ? b.mode : "";
     n.clinicians = b.clinician?.trim() ? [txt(b.clinician, 120)] : [];
     setVisitStory(db, n.id, b);
@@ -425,7 +442,10 @@ async function handler(req, res, reader) {
         res.setHeader("Content-Disposition", 'attachment; filename="Records request.eml"');
         return send(200, await requests.draft(db, id, kind, txt(url.searchParams.get("to"), 160), letters), "message/rfc822");
       }
-      if (p === "/api/health-systems") return send(200, directory.search(txt(url.searchParams.get("q"), 100)));
+      if (p === "/api/health-systems") {
+        const platform = url.searchParams.get("platform");
+        return send(200, directory.search(txt(url.searchParams.get("q"), 100), undefined, Infinity, Object.hasOwn(directory.platforms, platform) ? platform : ""));
+      }
       if (p === "/api/preview") return send(200, smart.preview(url.searchParams.get("key"), sid + key));
       // Leave the portal's page before the import starts. Its logout redirect can interrupt a slow response.
       if (p === "/oauth/callback") {
@@ -505,6 +525,11 @@ async function handler(req, res, reader) {
       if (!Object.hasOwn(db.sources, b.source)) throw Error("Add this health system before connecting it.");
       return send(200, { url: await smart.begin(b.source, sid + key, origin + "/oauth/callback", db.sources[b.source]) });
     }
+    // One athenahealth sign-in lists every practice that holds the patient's chart. Each chart is filed under its practice.
+    if (p === "/api/connect-athenahealth") {
+      if (db.demo) throw Error("Switch to your personal workspace to connect a live source.");
+      return send(200, { url: await smart.begin("athena", sid + key, origin + "/oauth/callback", smart.athenaLogin) });
+    }
     if (p === "/api/gather-start") return send(200, gather.start(sid + key, db, b.sources) || {});
     if (p === "/api/gather-next") {
       return send(200, await gather.next(sid + key, (id) => smart.begin(id, sid + key, origin + "/oauth/callback", profiles[key].sources[id]),
@@ -567,13 +592,14 @@ async function handler(req, res, reader) {
     }
     else if (p === "/api/confirm") {
       const item = gather.awaiting(sid + key, b.key);
+      let filed;
       try {
-        confirmImport(item, b.key, sid + key, next);
+        filed = confirmImport(item, b.key, sid + key, next);
       } catch (error) {
         if (item) gather.failed(item, error);
         throw error;
       }
-      result = { gather: !!item };
+      result = { gather: !!item, ...filed };
     }
     else if (p === "/api/imaging-save") {
       const source = b.site && b.site !== "scan" && chooseSource(next, b);

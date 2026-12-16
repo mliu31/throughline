@@ -3,7 +3,7 @@ import { gatherScreens } from "./gather.js";
 import { recordScreen } from "./record.js";
 import { paperScreen } from "./paper.js";
 import { requestScreens } from "./requests.js";
-import { arrivalTag, esc, icon, kinds, recordTags } from "./icons.js";
+import { arrivalTag, doneButton, esc, icon, kinds, recordTags } from "./icons.js";
 import { enableDragging, filteredMap, focusBranch, inCareWindow, isExploratory, problemBranches, renderMap } from "./map.js";
 import { canPlaceRecord, noteSections, problemRecords, keptFromPatient, receivedFiles, recordSourceOrder, related as linkedRecords, recordSpan, resolvedAt, snapshot, sourceVisits, visitEntries, visitGroups, visitHighlights } from "./history.js";
 const root = document.querySelector("#root"), dialog = document.querySelector("#dialog");
@@ -94,9 +94,17 @@ function note(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove("show"), 4300);
 }
-function modal(title, html) {
-  dialog.innerHTML = '<div class="dialoghead"><h2>' + esc(title) + "</h2>" +
-    iconButton("Close", "close", "close") + "</div>" + html + (html.includes("formsubmit") ? "" : '<p class="error" role="alert"></p>');
+// The menu a choice was made from. The next popup gets an arrow back to it.
+let backTo = "";
+// Buttons end a popup at the bottom right, the main one last. A popup whose buttons already let you out has no X.
+const footer = (...buttons) => '<div class="popupfoot">' + buttons.join("") + "</div>";
+const done = () => footer(doneButton());
+function modal(title, html, back = backTo) {
+  backTo = "";
+  delete dialog.dataset.here;
+  const closes = /class="btn primary donebtn"|data-decline/.test(html);
+  dialog.innerHTML = '<div class="dialoghead">' + (back ? iconButton("Back", "dialogBack", "back", back).replace('class="iconbtn"', 'class="iconbtn dialogback"') : "") + "<h2>" + esc(title) + "</h2>" +
+    (closes ? "" : iconButton("Close", "close", "close")) + "</div>" + html + (html.includes("formsubmit") ? "" : '<p class="error" role="alert"></p>');
   if (!dialog.open) dialog.showModal();
 }
 async function reload() {
@@ -499,7 +507,7 @@ function recordActions() {
   // The page is only as fresh as its stalest health system.
   const oldest = Object.values(db.refreshedAt || {}).filter(Boolean).sort()[0];
   return '<div class="recordactions">' + (db.demo ? '<small>Sample records</small>' : oldest ? '<small>Last refreshed ' + syncDay({ lastSync: oldest }) + '</small>' : "") +
-    '<div class="pageactions">' + action("Add data", "addData", "plus", "btn primary") + action("Refresh data", "gather", "refresh") + '</div></div>';
+    '<div class="pageactions">' + action("Add Data", "addData", "plus", "btn primary") + action("Refresh data", "gather", "refresh") + '</div></div>';
 }
 const recordHistories = () => recordSourceOrder(recordSources().map(([key, source]) => ({ key, source, ...sourceVisits(db, key) })));
 const fileLabels = {
@@ -569,7 +577,7 @@ function recordsPage() {
   if (imported.total) sources.push({ key: "files", source: { name: "Imported files" }, received: imported });
   const nextColor = rowColors(sources.reduce((sum, { received }) => sum + received.calls.length, 0));
   if (!sources.length) return '<div class="records-start"><p>Add the hospitals and clinics you have been to. Each one needs your portal sign-in to import.</p>' +
-    '<div class="formactions">' + action("Add data", "addData", "plus", "btn primary") + '</div></div>' + requestsUi.section();
+    '<div class="formactions">' + action("Add Data", "addData", "plus", "btn primary") + '</div></div>' + requestsUi.section();
   return '<div class="records-layout"><div>' + requestsUi.section() + '<div class="records-by-source">' + sources.map(item => sourceSection(item, nextColor)).join("") +
     '</div></div><nav class="outline" aria-label="Sources"></nav></div>';
 }
@@ -736,41 +744,72 @@ function recordPanel(id, summary, details, className, open = openRecordPanels.ha
     (open ? details() : "") + '</div></details>';
 }
 const dataChoices = [
-  ["healthSystem", "system", "Health system", "Sign in to a hospital or clinic portal and import what it shares"],
-  ["imaging", "imaging", "Scans", "X-rays, CTs, MRIs and other images from a ZIP, folder or disc"],
-  ["scan", "document", "Paper record", "A PDF or a photo of a report, letter or note"],
-  ["outsideVisit", "visit", "Past visit", "Type in a visit that is not in a portal"],
-  ["recordRequests", "brief", "Request records by letter", "Ask a hospital for anything its portal does not share"],
+  ["healthSystem", "system", "Health System", "Sign in to a portal and import your records"],
+  ["importData", "folder", "Import Data", "Scans, paper records or a past visit"],
+  ["recordRequests", "request", "Request Records by Letter", "For anything a portal doesn’t share"],
 ];
-function addData() {
-  modal("Add data", '<ul class="datachoices">' + dataChoices.map(([act, ico, title, detail]) => '<li><button type="button" data-act="' + act + '" data-val="">' +
-    icon(ico, 20) + '<span><strong>' + title + '</strong><small>' + detail + '</small></span></button></li>').join("") + '</ul>');
+const importChoices = [
+  ["imaging", "imaging", "Scans", "X-rays, CTs and MRIs from a disc, folder or ZIP"],
+  ["scan", "document", "Paper Record", "A PDF or photo of a report or letter"],
+  ["outsideVisit", "visit", "Past Visit", "Type in a visit no portal has"],
+];
+const choiceList = (choices) => '<ul class="datachoices">' + choices.map(([act, ico, name, detail]) => '<li><button type="button" data-act="' + act + '" data-val="">' +
+  (ico ? icon(ico, 20) : "") + '<span><strong>' + esc(name) + '</strong><small>' + esc(detail) + '</small></span></button></li>').join("") + '</ul>';
+function choiceMenu(title, choices, here, back, footer = "") {
+  modal(title, choiceList(choices) + footer, back);
+  dialog.dataset.here = here;
 }
+const addData = () => choiceMenu("Add Data", dataChoices, "addData");
+const importData = () => choiceMenu("Import Data", importChoices, "importData", "addData");
+// throughline reads two records systems. Epic signs in at each hospital. athenahealth signs in once and lists every practice's chart.
+const epicChoice = (name) => ["epicSearch", "", name, "Find your hospital and sign in"];
+const athenaChoice = (name, detail) => ["connectAthena", "", name, detail];
 function addHealthSystem() {
-  modal("Add a health system", field("healthsystem", "Hospital, clinic or city",
-    '<input id="healthsystem" type="search" autocomplete="off" autofocus placeholder="e.g. Mayo Clinic or Madison WI" aria-describedby="healthsystem-count">') +
-    '<p id="healthsystem-count" class="meta" role="status">The list is on this computer. Nobody sees what you search for.</p><ul id="healthsystem-results" class="healthsystems"></ul>' +
-    '<p class="meta">Includes places that use Epic or athenahealth. ' + action("Can’t find yours?", "integration", "", "textbtn") + '</p>');
+  choiceMenu("Add a health system", [epicChoice("Epic MyChart"), athenaChoice("athenahealth", "Sign in once, then choose the chart at each practice")], "healthSystem", "addData",
+    '<p class="meta choicefoot">Somewhere else? ' + action("Add your records another way", "addData", "", "textbtn") + '.</p>');
+}
+function epicSearch() {
+  modal("Find your Epic hospital", field("healthsystem", "Search by hospital, clinic or city",
+    '<input id="healthsystem" type="search" autocomplete="off" autofocus data-platform="epic" placeholder="St. Jude Children’s Research Hospital" aria-describedby="healthsystem-count">') +
+    '<p id="healthsystem-count" class="meta" role="status"></p><ul id="healthsystem-results" class="healthsystems"></ul>', "healthSystem");
+  dialog.dataset.here = "epicSearch";
   document.querySelector("#healthsystem").focus();
   // The list takes a second to open. Start before the first letter.
-  api("health-systems?q=").catch((error) => note(error.message));
+  api("health-systems?platform=epic&q=").catch((error) => note(error.message));
+  findHealthSystems("").catch((error) => note(error.message));
 }
 let systemSearch = 0;
 async function findHealthSystems(query) {
-  const turn = ++systemSearch;
+  const turn = ++systemSearch, typed = query.trim().length > 1;
   await new Promise((resolve) => setTimeout(resolve, 150));
   if (turn !== systemSearch) return;
-  if (query.trim().length > 1) document.querySelector("#healthsystem-count")?.replaceChildren("Searching…");
-  const found = query.trim().length < 2 ? [] : await api("health-systems?q=" + encodeURIComponent(query));
+  const status = document.querySelector("#healthsystem-count");
+  if (typed) status?.replaceChildren("Searching…");
+  let found = [];
+  const platform = document.querySelector("#healthsystem")?.dataset.platform || "";
+  try {
+    // The search runs in throughline itself. If it stops answering, say so instead of searching forever.
+    if (typed) found = await Promise.race([api("health-systems?platform=" + platform + "&q=" + encodeURIComponent(query)),
+      new Promise((_, reject) => setTimeout(() => reject(Error("timeout")), 15000))]);
+  } catch {
+    if (turn !== systemSearch || !status?.isConnected) return;
+    document.querySelector("#healthsystem-results").innerHTML = "";
+    status.textContent = "The search didn’t answer. Check that throughline is still running, then type again.";
+    return;
+  }
   const list = document.querySelector("#healthsystem-results");
   // Typing can outrun a search, and the dialog can close. Show only the latest answer.
   if (turn !== systemSearch || !list) return;
-  list.innerHTML = found.map((item) => '<li><div><strong>' + esc(item.name) + '</strong><small>' +
-    esc([item.match, item.place, item.locations > 1 && item.locations.toLocaleString("en-US") + " locations", item.vendor].filter(Boolean).join(" · ")) + '</small></div>' +
-    (db.sources[item.id] ? '<span class="meta">Added</span>' : '<button type="button" class="btn" data-act="healthSystemAdd" data-val="' + esc(JSON.stringify([item.id, item.name])) +
-      '" aria-label="Add ' + esc(item.name) + '">Add</button>') + '</li>').join("");
-  document.querySelector("#healthsystem-count").textContent = query.trim().length < 2 ? "Type at least two letters."
-    : !found.length ? "No match. Try fewer words, or the name on your portal." : found.length === 20 ? "Showing the 20 closest. Add a city or state to narrow it." : found.length + (found.length === 1 ? " match" : " matches");
+  // In test mode, Epic's sandbox comes first, so the whole Connect path can be tried with a test patient.
+  const test = platform === "epic" && db.sandbox && db.sources.epic;
+  // One button goes all the way to the portal's sign-in.
+  list.innerHTML = (test ? '<li><div><strong>' + esc(test.name) + '</strong><small>Epic test system · sign in with a sandbox test patient</small></div>' +
+    '<button type="button" class="btn primary" data-act="connect" data-val="epic" aria-label="Connect ' + esc(test.name) + '">Connect</button></li>' : "") + found.map((item) => '<li><div><strong>' + esc(item.name) + '</strong><small>' +
+    esc([item.match, item.place, item.locations > 1 && item.locations.toLocaleString("en-US") + " locations"].filter(Boolean).join(" · ")) + '</small></div>' +
+    (db.sources[item.id]?.lastSync ? '<span class="meta">Connected</span>' : '<button type="button" class="btn primary" data-act="healthSystemConnect" data-val="' + esc(JSON.stringify([item.id, item.name])) +
+      '" aria-label="Connect ' + esc(item.name) + '">Connect</button>') + '</li>').join("");
+  status.textContent = !typed ? (query.trim() ? "Type at least two letters." : "")
+    : !found.length ? "No matches. Try fewer words, or the name on your portal." : found.length.toLocaleString("en-US") + (found.length === 1 ? " match" : " matches");
 }
 // The report for a scan, and the scans for a report.
 const scansFor = id => db.edges.filter(e => e.label === "images for" && e.to === id).map(e => node(e.from)).filter(Boolean);
@@ -1126,7 +1165,7 @@ function placeRecord(id) {
       ...referenced.map(({ id, display, records }) => ({ id, title: `${display || "Visit"} · Date unavailable · ${records.length} records` }))];
     return targets.length ? '<optgroup label="' + esc(source.name) + '">' + options(targets, current?.visitId || "") + '</optgroup>' : "";
   }).join("");
-  if (!choices) return modal("Place under a visit", "<p>Add or import a visit to link this record.</p>");
+  if (!choices) return modal("Place under a visit", "<p>Add or import a visit to link this record.</p>" + done());
   modal("Place under a visit", '<p class="meta">' + esc(record.title) + '</p>' + form("visitPlacement",
     '<input type="hidden" name="recordId" value="' + esc(id) + '">' +
     field("visitId", "Visit", '<select name="visitId" required><option value="">Choose a visit</option>' + choices + '</select>'),
@@ -1173,13 +1212,13 @@ function outsideVisit(){
   modal("Add a completed visit",form("entry",
     '<input type="hidden" name="kind" value="visit">' +
     field("title","Visit or practice",input("title")) +
-    field("specialty","Specialty",input("specialty")) +
+    field("specialty","Specialty (optional)",input("specialty","","text",false)) +
     field("clinician","Clinician (optional)",'<input name="clinician" maxlength="120">') +
-    field("date","Visit date",input("date",today(),"date")) +
+    field("date","Visit date",input("date",today(),"date").replace("<input", '<input max="' + today() + '"')) +
     field("mode","Visit type",'<select name="mode"><option value="">Unspecified</option><option>In person</option><option>Virtual</option></select>') +
     field("problem","Related problem",problemSelect()) +
     storyInputs() +
-    field("text","What happened?",textarea("text")) +
+    field("text","What happened? (optional)",textarea("text","",false)) +
     '<label class="check"><input type="checkbox" required name="attended" value="yes">I attended this visit and it is missing from my timeline.</label>',"Save visit"));
 }
 function entry() {
@@ -1297,21 +1336,18 @@ function focus(id) {
 }
 const requestsUi = requestScreens({ api, modal, form, field, input, textarea, action, fmt, note, reload, today, dialog, state: () => db });
 const gatherUi = gatherScreens({ api, modal, iconButton, action, fmt, note, reload, dialog, state: () => db, confirmImport,
-  requestRecords: (ids) => { go("Records"); requestsUi.actions.recordRequests(ids); } });
+  requestRecords: (ids) => { go("Records"); requestsUi.actions.recordRequests(ids); }, importScans: () => addScans() });
 async function confirmImport(key) {
   const p = await api("preview?key=" + encodeURIComponent(key));
-  go("Records", p.source);
-  modal(
-    "Confirm the patient",
-    form(
-      "confirm",
-      "<p>" + esc(p.name) + " · " + esc(p.dob || "Birth date unavailable") + " · " + p.count +
-        " source records</p><p>Workspace: " + esc(db.patient) +
-        '</p><label class="check"><input type="checkbox" required>These records belong to this workspace’s patient.</label><input type="hidden" name="key" value="' +
-        esc(key) + '">' + (db.gather && !db.gather.finished ? action("Not mine. Skip it", "gatherSkip", "", "textbtn", p.source).replace("<button", '<button type="button"') : ""),
-      "Import confirmed records",
-    ),
-  );
+  // A practice found through athenahealth's shared sign-in joins the list when the import is confirmed.
+  go("Records", db.sources[p.source] ? p.source : "");
+  // Confirm imports. Not me turns them down, and in a refresh moves on to the next health system.
+  modal("Is this you?", form("confirm", "<p>The portal sent " + p.count.toLocaleString("en-US") + (p.count === 1 ? " record" : " records") + " for <strong>" + esc(p.name) + "</strong>" +
+    (p.dob ? ", born " + esc(fmt(p.dob, true)) : "") + ". They will be added to " + esc(db.patient) + "’s records.</p>" +
+    '<input type="hidden" name="key" value="' + esc(key) + '">', "Confirm"));
+  const refreshing = db.gather && !db.gather.finished;
+  dialog.querySelector('.formsubmit [type="submit"]').insertAdjacentHTML("beforebegin", action("Not me", refreshing ? "gatherSkip" : "close", "", "btn", refreshing ? p.source : "").replace("<button", '<button type="button" data-decline'));
+  dialog.querySelector('.dialoghead [data-act="close"]')?.remove();
 }
 const paperUi = paperScreen({ modal, form, field, input, textarea, sourceField, problemSelect, dialog, fmt, state: () => db });
 async function act(a, v) {
@@ -1328,6 +1364,8 @@ async function act(a, v) {
   }
   if (a === "page") return go(v);
   if (a === "addData") return addData();
+  if (a === "importData") return importData();
+  if (a === "dialogBack") return act(v);
   if (a === "editRecordLinks") {
     s.editRecordLinks = !s.editRecordLinks;
     if (s.editRecordLinks) document.querySelectorAll(".unlinked-records").forEach(panel => openRecordPanels.add(panel.dataset.recordPanel));
@@ -1387,16 +1425,31 @@ async function act(a, v) {
     return;
   }
   if (a === "integration") return requestIntegration();
-  if (a === "viewerMissing") return modal("Scan viewer not installed", "<p>Your scans are saved. To look at them, run <code>npm run viewer</code> in the throughline folder once, then reload this page.</p>");
+  if (a === "viewerMissing") return modal("Scan viewer not installed", "<p>Your scans are saved. To look at them, run <code>npm run viewer</code> in the throughline folder once, then reload this page.</p>" + done());
   if (a === "imaging" && !db.demo) return addScans();
   if (a === "healthSystem" && !db.demo) return addHealthSystem();
-  if (a === "healthSystemAdd" || a === "healthSystemRemove") {
-    const [id, name] = a === "healthSystemAdd" ? JSON.parse(v) : [v];
-    await api(a === "healthSystemAdd" ? "health-system" : "health-system-remove", { id, name });
+  if (a === "epicSearch" && !db.demo) return epicSearch();
+  if (a === "healthSystemLetter" && !db.demo) {
+    // The letter goes to the place the patient was looking for.
+    const typed = document.querySelector("#healthsystem")?.value.trim() || "";
+    await requestsUi.actions.recordRequests("[]");
+    const others = dialog.querySelector("[name=others]");
+    others.value = typed;
+    others.focus();
+    return;
+  }
+  if (a === "healthSystemConnect") {
+    const [id, name] = JSON.parse(v);
+    if (!db.sources[id]) {
+      await api("health-system", { id, name });
+      await reload();
+    }
+    return act("connect", id);
+  }
+  if (a === "healthSystemRemove") {
+    await api("health-system-remove", { id: v });
     await reload();
-    if (a === "healthSystemRemove") return note("Health system removed.");
-    return modal(name + " added", "<p>Sign in to its portal to import your records.</p><div class=\"formactions\">" + action("Connect", "connect", "arrow", "btn primary", id) +
-      action("Add another", "healthSystem", "plus") + action("Later", "close", "", "textbtn") + "</div>");
+    return note("Health system removed.");
   }
   if (a === "outsideVisit") return outsideVisit();
   if (a === "entry") return entry();
@@ -1427,7 +1480,7 @@ async function act(a, v) {
   if (a === "resumeBrief") return editBrief(briefId, true);
   if (a === "raw") {
     const x = await api("source?id=" + encodeURIComponent(v));
-    modal("Original FHIR record", "<pre>" + esc(JSON.stringify(x, null, 2)) + "</pre>");
+    modal("Original FHIR record", "<pre>" + esc(JSON.stringify(x, null, 2)) + "</pre>" + done());
     return;
   }
   if (a === "locate" || a === "focus") {
@@ -1486,21 +1539,21 @@ async function act(a, v) {
   if (a === "zoom") return zoomMap(Number(v) > 0 ? 1.22 : 1 / 1.22);
   if (a === "expand") s.full = !s.full;
   if (a === "history") {
-    modal("Linked history", mapHistory(v).map(row).join("") || "<p>No linked records yet.</p>");
+    modal("Linked history", (mapHistory(v).map(row).join("") || "<p>No linked records yet.</p>") + done());
     return;
   }
   if (a === "scan") return paperUi.open();
-  if (a === "workspace" || (["connect", "healthSystem", "imaging", "recordRequests", "gather"].includes(a) && db.demo)) {
+  if (a === "workspace" || (["connect", "connectAthena", "healthSystem", "epicSearch", "imaging", "recordRequests", "gather"].includes(a) && db.demo)) {
     modal(
       "Choose workspace",
       "<p>The sample workspace contains the fictional dizziness case. Your personal workspace stores your own records separately.</p>" +
-        action(
+        footer(action(
           db.demo ? "Open personal workspace" : "Open sample workspace",
           "switch",
           "",
           "btn primary",
           db.demo ? "personal" : "demo",
-        ),
+        )),
     );
     return;
   }
@@ -1527,10 +1580,19 @@ async function act(a, v) {
     if (new URLSearchParams(location.search).has("source")) history.replaceState(null, "", "/");
     return reload();
   }
+  if (a === "connectAthena") {
+    if (!db.athenaLogin) {
+      modal("Set up athenahealth", "<p>Register a patient-facing app with athenahealth. Set <code>ATHENA_CLIENT_ID</code> on the local server and restart it.</p><p>Callback: <code>" +
+        esc(location.origin) + "/oauth/callback</code></p>" + done());
+      return;
+    }
+    location.assign((await api("connect-athenahealth", {})).url);
+    return;
+  }
   if (a === "connect") {
     if (!db.configured[v] && db.sandbox && db.sources[v].platform) {
       modal("Practice systems only", "<p>This copy of throughline connects to the vendors’ test systems. " + esc(db.sources[v].name) +
-        " is a real hospital, so it needs the production setup.</p>");
+        " is a real hospital, so it needs the production setup.</p>" + done());
       return;
     }
     if (!db.configured[v]) {
@@ -1539,7 +1601,7 @@ async function act(a, v) {
         "<p>Register a patient-facing public app with " + esc(db.sources[v].vendor) + ". Set <code>" +
           (db.sources[v].platform || v).toUpperCase() + "_CLIENT_ID</code> on the local server and restart it.</p><p>Callback: <code>" +
           esc(location.origin) +
-          "/oauth/callback</code></p><p>See the project README for sandbox and production configuration.</p>",
+          "/oauth/callback</code></p><p>See the project README for sandbox and production configuration.</p>" + done(),
       );
       return;
     }
@@ -1550,7 +1612,7 @@ async function act(a, v) {
     modal(
       "Revoke this link?",
       "<p>Future requests to the shared brief will be denied.</p>" +
-        action("Revoke link", "confirmrevoke", "", "btn primary", v),
+        footer(action("Revoke link", "confirmrevoke", "", "btn primary", v)),
     );
     return;
   }
@@ -1600,7 +1662,7 @@ async function act(a, v) {
           '<div class="inset"><b>' + esc(n.author) + "</b><p>" + esc(n.text) + "</p>" +
           action("Read visit source", "record", "link", "textbtn", n.id) + "</div>"
         ).join("") ||
-          "<p>No linked clinician visits yet. A primary care visit is one place to review your history and open questions.</p>"),
+          "<p>No linked clinician visits yet. A primary care visit is one place to review your history and open questions.</p>") + done(),
     );
     return;
   }
@@ -1621,7 +1683,13 @@ document.addEventListener("click", async (e) => {
   try {
     if (el.dataset.act) {
       if (el.closest("form")) e.preventDefault();
-      await act(el.dataset.act, el.dataset.val);
+      // A choice in a menu popup can come back to that menu.
+      if (dialog.dataset.here && el.closest("dialog") && el.matches(".datachoices button, [data-back]")) backTo = dialog.dataset.here;
+      try {
+        await act(el.dataset.act, el.dataset.val);
+      } finally {
+        backTo = "";
+      }
     } else if (el.dataset.node) {
       s.selected = el.dataset.node;
       const kind = node(s.selected).kind;
@@ -1653,9 +1721,15 @@ document.addEventListener("submit", async (e) => {
   if (!f.dataset.form) return;
   e.preventDefault();
   const submit = e.submitter;
-  if (submit) submit.disabled = true;
+  if (submit) {
+    submit.disabled = true;
+    // Writing letters or reading a file can take seconds. Show that it is working.
+    submit.setAttribute("aria-busy", "true");
+  }
   const data = new FormData(f), b = Object.fromEntries(data);
   const k = f.dataset.form;
+  // What was just added, so the patient lands on it instead of guessing where it went.
+  let added = "";
   try {
     if (Object.hasOwn(requestsUi.submits, k)) return await requestsUi.submits[k](data);
     if (k === "visitStory") {
@@ -1676,6 +1750,12 @@ document.addEventListener("submit", async (e) => {
         delete b.outcome;
       }
       const n = await api("entries", b);
+      if (b.kind === "visit") {
+        dialog.close();
+        await reload();
+        timelineVisit(n.id);
+        return note("Visit added to your timeline.");
+      }
       s.focus = s.selected = n.id;
       s.system = "";
       if (b.kind === "problem") s.problemIds = [n.id];
@@ -1687,7 +1767,9 @@ document.addEventListener("submit", async (e) => {
     }
     if (k === "imaging") {
       const uids = data.getAll("uid"), reports = data.getAll("report");
-      await api("imaging-save", { id: b.id, site: b.site, siteName: b.siteName, studies: data.getAll("pick").map(Number).map(i => ({ uid: uids[i], report: reports[i] })) });
+      const picked = data.getAll("pick");
+      if (!picked.length) throw Error("Choose at least one scan to save.");
+      added = (await api("imaging-save", { id: b.id, site: b.site, siteName: b.siteName, studies: picked.map(Number).map(i => ({ uid: uids[i], report: reports[i] })) })).ids[0];
       scanImport = null;
     }
     if (k === "resolution") {
@@ -1704,7 +1786,7 @@ document.addEventListener("submit", async (e) => {
         r.readAsDataURL(b.file);
       });
       delete b.file;
-      await api("scan", { ...b, data: url.split(",")[1] });
+      added = (await api("scan", { ...b, data: url.split(",")[1] })).id;
     }
     if (k === "brief") {
       capture();
@@ -1726,7 +1808,7 @@ document.addEventListener("submit", async (e) => {
           '">' + action("Copy link", "copy", "link", "btn primary") +
           (new URL(result.url).hostname === "localhost" || new URL(result.url).hostname === "127.0.0.1"
             ? "<p>This preview link opens on this computer. Configure an HTTPS address for the share reader to reach another device.</p>"
-            : ""),
+            : "") + done(),
       );
       return;
     }
@@ -1737,17 +1819,32 @@ document.addEventListener("submit", async (e) => {
       return;
     }
     if (k === "draft") await api("draft-action", { ...b, action: submit?.value || "approve" });
-    if (k === "confirm" && (await api("confirm", { key: b.key })).gather) {
+    const confirmed = k === "confirm" && await api("confirm", { key: b.key });
+    if (confirmed.gather) {
       await reload();
       return gatherUi.show();
     }
+    if (confirmed.source) {
+      await reload();
+      go("Records", confirmed.source);
+      return gatherUi.summary([{ id: confirmed.source, name: db.sources[confirmed.source]?.name || "Your health system", status: "done",
+        records: confirmed.count, added: confirmed.added, incomplete: confirmed.incomplete }], confirmed.platform === "athena");
+    }
     dialog.close();
     await reload();
+    const place = added && node(added)?.source;
+    if (place) {
+      go("Records", place);
+      return note("Added to " + (db.sources[place]?.name || "your records") + ".");
+    }
     note(k === "draft" && submit?.value === "discard" ? "Draft discarded." : "Saved.");
   } catch (err) {
     failure(err);
   } finally {
-    if (submit) submit.disabled = false;
+    if (submit) {
+      submit.disabled = false;
+      submit.removeAttribute("aria-busy");
+    }
   }
 });
 function changeProblems(ids) {

@@ -74,9 +74,9 @@ export const recordTags = (n, gaps) => [
   ["scan", "imaging"].includes(n.kind) && ["hand", "Manual"],
   gaps && (!gaps.length || gaps.every((gap) => gap.absent) ? ["empty", "Empty"] : ["partial", "Partial"]),
 ].filter(Boolean).map(([state, label]) => arrivalTag(state, label)).join("");
-// Every popup ends with this checkmark, at the bottom right. Put it last inside the popup's .formactions.
+// A popup with nothing left to do ends with this check, last in its .popupfoot at the bottom right. It replaces the X.
 export const doneButton = (act = "close", val = "") =>
-  '<button class="donebtn" data-act="' + act + '" data-val="' + esc(val) + '" title="Done" aria-label="Done">' + icon("check", 20) + "</button>";
+  '<button class="btn primary donebtn" data-act="' + act + '" data-val="' + esc(val) + '" title="Done" aria-label="Done">' + icon("check", 18) + "</button>";
 export const esc = (s) =>
   String(s ?? "").replace(
     /[&<>"']/g,
