@@ -1,0 +1,62 @@
+/* A report looks like the page it prints as. What is out of sight, and what is printed, use the printed size. */
+.rp-sheet { --type: 13px; --lead: 1.45; --pad: 5px; --gap: 18px; background: #fff; max-width: 800px; margin: 0 auto 20px; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 10px 28px -20px rgb(0 0 0 / .35); padding: 44px 50px; font-size: var(--type); line-height: var(--lead); overflow-wrap: break-word; }
+.rp-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; max-width: 800px; margin: 0 auto 16px; }
+.rp-bar > div { display: flex; flex-wrap: wrap; gap: 9px; }
+.rp-sheet > header { display: block; height: auto; padding: 0; border: 0; font-size: inherit; color: var(--muted); }
+.rp-sheet h1 { font-size: 27px; line-height: 1.15; letter-spacing: -.033em; color: var(--ink); text-wrap: balance; margin-bottom: 4px; }
+.rp-sheet h2 { font: 650 var(--type)/var(--lead) var(--sans); letter-spacing: 0; color: var(--green); padding: var(--gap) 0 3px; }
+.rp-sheet section { display: flow-root; }
+.rp-row { display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 12px; width: 100%; padding: var(--pad) 0; text-align: left; font: inherit; color: inherit; position: relative; break-inside: avoid; }
+.rp-row + .rp-row::before { content: ""; position: absolute; inset: 0 0 auto; border-top: 1px solid #e8ece5; }
+button.rp-row::after { content: ""; position: absolute; inset: 0 -8px; border-radius: 5px; }
+button.rp-row:hover::after { background: rgb(0 0 0 / .045); }
+.rp-when, .rp-by, .rp-more { color: var(--muted); }
+.rp-sheet .rp-more { padding: var(--pad) 0 0 136px; }
+/* The words and their box share one place, so the box is always exactly as big as they are. */
+.rp-own { display: grid; }
+.rp-own > * { grid-area: 1 / 1; min-width: 0; margin: 0; padding: 0; border: 0; font: inherit; line-height: inherit; color: inherit; background: none; white-space: pre-wrap; overflow-wrap: break-word; }
+.rp-words > span { display: block; }
+.rp-own:has(textarea, input) .rp-words { color: transparent; user-select: none; }
+.rp-own :is(textarea, input) { position: relative; width: 100%; min-height: 0; height: 100%; resize: none; overflow: hidden; field-sizing: fixed; letter-spacing: inherit; }
+.rp-own :is(textarea, input):is(:focus, :focus-visible) { outline: 0; }
+.rp-own :is(textarea, input)::placeholder { color: #75837a; }
+.rp-own:has(textarea, input) { margin: 0 -8px; padding: 3px 8px; border-radius: 5px; }
+.rp-own:has(textarea, input):hover { background: rgb(0 0 0 / .045); }
+.rp-own:focus-within { background: rgb(0 0 0 / .045); box-shadow: 0 0 0 1px #9fb9aa; }
+.rp-own.list textarea, .rp-item { padding-left: 14px; }
+.rp-own.list.blank textarea { padding-left: 0; }
+.rp-item { position: relative; }
+.rp-item::before { content: ""; position: absolute; left: 2px; top: calc(var(--type) * var(--lead) / 2 - 2px); width: 4px; height: 4px; border-radius: 50%; background: #8fa697; }
+.rp-for .rp-own { display: inline-grid; vertical-align: baseline; max-width: 100%; margin: -2px -3px -2px -1px; padding: 2px 3px; color: var(--ink); }
+.rp-for input { top: -1px; width: 0; min-width: 100%; }
+.rp-next p { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.rp-doubt { color: var(--ink); font-weight: 600; }
+/* Out of sight, at the size it prints: 7.5 inches wide. */
+.rp-measure { position: absolute; visibility: hidden; pointer-events: none; left: 0; top: 0; height: 0; width: 720px; overflow: hidden; }
+.rp-measure .rp-sheet { width: 720px; max-width: none; margin: 0; padding: 0; border: 0; }
+.rp-measure .rp-sheet, .rp-measure { --type: 12px; --lead: 1.38; --pad: 2.5px; --gap: 10px; }
+.rp-none { display: grid; gap: 16px; justify-items: center; align-content: center; min-height: 320px; text-align: center; }
+.rp-out .check { margin: 10px 0 0 22px; }
+.rp-links { margin-top: 24px; }
+.rp-links > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px 0; }
+.rp-links .textbtn { flex: none; white-space: nowrap; }
+.rp-links :is(b, small) { display: block; }
+.rp-links small { color: var(--muted); }
+#shareurl { margin-bottom: 12px; }
+@media screen and (max-width: 760px) {
+  .rp-sheet:not(.rp-measure *) { padding: 26px 20px; }
+  .rp-sheet:not(.rp-measure *) .rp-row { grid-template-columns: minmax(0, 1fr); }
+  .rp-sheet:not(.rp-measure *) .rp-more { padding-left: 0; }
+}
+@page report { size: letter; margin: 0; }
+@media print {
+  html:has(.rp-sheet), body:has(.rp-sheet) { background: #fff; }
+  body:has(.rp-sheet) :is(#sidebar, .navscrim, #toast, .backdrop, .rp-bar, .rp-measure, .wait), body:has(.rp-sheet) .main > :not(main) { display: none !important; }
+  body:has(.rp-sheet) :is(.main, main) { margin: 0 !important; padding: 0 !important; max-width: none !important; min-height: 0 !important; }
+  .rp-sheet { --type: 12px; --lead: 1.38; --pad: 2.5px; --gap: 10px; page: report; max-width: none; margin: 0; padding: .5in !important; border: 0; border-radius: 0; box-shadow: none; box-decoration-break: clone; }
+  .rp-sheet + .rp-sheet { break-before: page; }
+  .rp-own :is(textarea, input), .rp-mine.blank, .rp-for.blank { display: none; }
+  .rp-sheet .rp-own { margin: 0 !important; padding: 0 !important; box-shadow: none !important; background: none !important; }
+  .rp-own .rp-words { color: var(--ink) !important; }
+  button.rp-row::after { display: none; }
+}

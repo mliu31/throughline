@@ -1,0 +1,158 @@
+{
+ "charts": {
+  "id#1": {
+   "events": [
+    "834dda765234bf3e"
+   ],
+   "suggested": [],
+   "asks": [],
+   "left": []
+  }
+ },
+ "records": [
+  {
+   "id": "id#2",
+   "nodes": [
+    "id#2"
+   ],
+   "source": "journal",
+   "place": "",
+   "arrived": "me",
+   "type": "visit",
+   "title": "Clinic",
+   "date": "2026-01-05"
+  },
+  {
+   "id": "id#3",
+   "nodes": [
+    "id#3"
+   ],
+   "source": "journal",
+   "place": "",
+   "arrived": "me",
+   "type": "visit",
+   "title": "Office Visit",
+   "date": "2026-02-05"
+  },
+  {
+   "id": "id#4",
+   "nodes": [
+    "id#4"
+   ],
+   "source": "journal",
+   "place": "",
+   "arrived": "me",
+   "type": "note",
+   "title": "A thought",
+   "date": "2026-02-06"
+  }
+ ],
+ "events": [
+  {
+   "kind": "visit",
+   "title": "",
+   "start": "2026-01-05",
+   "end": "2026-01-05",
+   "precision": "day",
+   "shown": "Jan 5, 2026",
+   "dated": "happened",
+   "people": [],
+   "places": [
+    "Clinic"
+   ],
+   "evidence": [
+    {
+     "id": "95e5168a4c7f5afa",
+     "record": "id#2",
+     "rule": "visit",
+     "quote": "",
+     "said": "",
+     "wrote": "2026-01-05"
+    }
+   ],
+   "records": [
+    "id#2"
+   ],
+   "visits": [
+    "id#2"
+   ],
+   "id": "834dda765234bf3e"
+  },
+  {
+   "kind": "visit",
+   "title": "",
+   "start": "2026-02-05",
+   "end": "2026-02-05",
+   "precision": "day",
+   "shown": "Feb 5, 2026",
+   "dated": "happened",
+   "people": [],
+   "places": [
+    "Office Visit"
+   ],
+   "evidence": [
+    {
+     "id": "0252b14f244293aa",
+     "record": "id#3",
+     "rule": "visit",
+     "quote": "",
+     "said": "",
+     "wrote": "2026-02-05"
+    }
+   ],
+   "records": [
+    "id#3"
+   ],
+   "visits": [
+    "id#3"
+   ],
+   "id": "30becce8c60cea0f"
+  },
+  {
+   "kind": "note",
+   "title": "A thought",
+   "start": "2026-02-06",
+   "end": "2026-02-06",
+   "precision": "day",
+   "shown": "Feb 6, 2026",
+   "dated": "happened",
+   "people": [],
+   "places": [
+    "My Notes"
+   ],
+   "evidence": [
+    {
+     "id": "1482d436c8ebf00b",
+     "record": "id#4",
+     "rule": "my-note",
+     "quote": "Slept badly",
+     "said": "Slept badly",
+     "wrote": "2026-02-06"
+    }
+   ],
+   "records": [
+    "id#4"
+   ],
+   "visits": [],
+   "id": "162f7a543ad09369"
+  }
+ ],
+ "problems": [
+  {
+   "id": "id#1",
+   "title": "Knee problem",
+   "date": "2026-01-05"
+  }
+ ],
+ "links": [
+  {
+   "event": "834dda765234bf3e",
+   "problem": "id#1",
+   "status": "confirmed",
+   "by": "me",
+   "why": "I linked it"
+  }
+ ],
+ "asks": [],
+ "left": []
+}

@@ -1,0 +1,10 @@
+.aster/
+.viewer/
+.verify*/
+.env
+node_modules/
+
+.env.*
+*.pem
+*.key
+dist/

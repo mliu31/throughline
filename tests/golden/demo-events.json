@@ -1,0 +1,448 @@
+{
+ "charts": {
+  "dizzy": {
+   "events": [
+    "51da59a3cc8121e2",
+    "9f8a9ac809c286c6"
+   ],
+   "suggested": [],
+   "asks": [],
+   "left": []
+  },
+  "knee-pain": {
+   "events": [],
+   "suggested": [],
+   "asks": [],
+   "left": []
+  },
+  "pressure-question": {
+   "events": [],
+   "suggested": [],
+   "asks": [],
+   "left": []
+  },
+  "sample-ankle": {
+   "events": [
+    "bf34098b8b85097d",
+    "c8e8b31d8127409d"
+   ],
+   "suggested": [],
+   "asks": [],
+   "left": []
+  },
+  "found#1": {
+   "events": [
+    "b81ac1967f23dd70"
+   ],
+   "suggested": [],
+   "asks": [],
+   "left": []
+  }
+ },
+ "records": [
+  {
+   "id": "athena/DocumentReference/assessment",
+   "nodes": [
+    "athena/DocumentReference/assessment"
+   ],
+   "source": "athena",
+   "place": "Campbell Clinic Orthopaedics",
+   "arrived": "portal",
+   "type": "DocumentReference",
+   "title": "Medication review assessment",
+   "date": "2026-05-20"
+  },
+  {
+   "id": "athena/Encounter/review",
+   "nodes": [
+    "athena/Encounter/review"
+   ],
+   "source": "athena",
+   "place": "Campbell Clinic Orthopaedics",
+   "arrived": "portal",
+   "type": "Encounter",
+   "title": "Medication review",
+   "date": "2026-05-20"
+  },
+  {
+   "id": "athena/MedicationRequest/rx",
+   "nodes": [
+    "athena/MedicationRequest/rx"
+   ],
+   "source": "athena",
+   "place": "Campbell Clinic Orthopaedics",
+   "arrived": "portal",
+   "type": "MedicationRequest",
+   "title": "Lisinopril",
+   "date": "2026-05-02"
+  },
+  {
+   "id": "dose",
+   "nodes": [
+    "dose"
+   ],
+   "source": "journal",
+   "place": "",
+   "arrived": "me",
+   "type": "note",
+   "title": "My dose note",
+   "date": "2026-05-18"
+  },
+  {
+   "id": "epic/DocumentReference/assessment",
+   "nodes": [
+    "epic/DocumentReference/assessment"
+   ],
+   "source": "epic",
+   "place": "UW Health",
+   "arrived": "portal",
+   "type": "DocumentReference",
+   "title": "Cardiology visit assessment",
+   "date": "2026-05-14"
+  },
+  {
+   "id": "epic/Encounter/cardio",
+   "nodes": [
+    "epic/Encounter/cardio"
+   ],
+   "source": "epic",
+   "place": "UW Health",
+   "arrived": "portal",
+   "type": "Encounter",
+   "title": "Cardiology visit",
+   "date": "2026-05-14"
+  },
+  {
+   "id": "epic/Observation/bp",
+   "nodes": [
+    "epic/Observation/bp"
+   ],
+   "source": "epic",
+   "place": "UW Health",
+   "arrived": "portal",
+   "type": "Observation",
+   "title": "Standing blood pressure",
+   "date": "2026-05-14"
+  },
+  {
+   "id": "htn",
+   "nodes": [
+    "htn"
+   ],
+   "source": "athena",
+   "place": "Campbell Clinic Orthopaedics",
+   "arrived": "paper",
+   "type": "condition",
+   "title": "Hypertension",
+   "date": "2026-05-02"
+  },
+  {
+   "id": "sample-ankle-recovery",
+   "nodes": [
+    "sample-ankle-recovery"
+   ],
+   "source": "journal",
+   "place": "",
+   "arrived": "me",
+   "type": "note",
+   "title": "Walking comfortably again",
+   "date": "2025-01-08"
+  },
+  {
+   "id": "sample-ankle-visit",
+   "nodes": [
+    "sample-ankle-visit"
+   ],
+   "source": "paper",
+   "place": "",
+   "arrived": "paper",
+   "type": "visit",
+   "title": "Ankle follow-up",
+   "date": "2024-01-10"
+  }
+ ],
+ "events": [
+  {
+   "kind": "visit",
+   "title": "Ankle Follow-Up",
+   "start": "2024-01-10",
+   "end": "2024-01-10",
+   "precision": "day",
+   "shown": "Jan 10, 2024",
+   "dated": "happened",
+   "people": [],
+   "places": [],
+   "evidence": [
+    {
+     "id": "e618f45e5df7d338",
+     "record": "sample-ankle-visit",
+     "rule": "visit",
+     "quote": "",
+     "said": "",
+     "wrote": "2024-01-10"
+    }
+   ],
+   "records": [
+    "sample-ankle-visit"
+   ],
+   "visits": [
+    "sample-ankle-visit"
+   ],
+   "id": "bf34098b8b85097d"
+  },
+  {
+   "kind": "note",
+   "title": "Walking comfortably again",
+   "start": "2025-01-08",
+   "end": "2025-01-08",
+   "precision": "day",
+   "shown": "Jan 8, 2025",
+   "dated": "happened",
+   "people": [],
+   "places": [
+    "My Notes"
+   ],
+   "evidence": [
+    {
+     "id": "2528779076f2c942",
+     "record": "sample-ankle-recovery",
+     "rule": "my-note",
+     "quote": "My ankle feels back to normal.",
+     "said": "My ankle feels back to normal.",
+     "wrote": "2025-01-08"
+    }
+   ],
+   "records": [
+    "sample-ankle-recovery"
+   ],
+   "visits": [],
+   "id": "c8e8b31d8127409d"
+  },
+  {
+   "kind": "explanation",
+   "title": "Hypertension",
+   "start": "2026-05-02",
+   "end": "2026-05-02",
+   "precision": "day",
+   "shown": "May 2, 2026",
+   "dated": "written",
+   "people": [],
+   "places": [
+    "Campbell Clinic Orthopaedics"
+   ],
+   "evidence": [
+    {
+     "id": "47f2f4a291f403ed",
+     "record": "htn",
+     "rule": "diagnosis",
+     "quote": "",
+     "said": "",
+     "wrote": "2026-05-02"
+    }
+   ],
+   "records": [
+    "htn"
+   ],
+   "visits": [],
+   "id": "b81ac1967f23dd70"
+  },
+  {
+   "kind": "treatment",
+   "title": "Lisinopril",
+   "start": "2026-05-02",
+   "end": "2026-05-02",
+   "precision": "day",
+   "shown": "May 2, 2026",
+   "dated": "happened",
+   "people": [
+    "Dr. Lena Patel"
+   ],
+   "places": [
+    "Campbell Clinic Orthopaedics"
+   ],
+   "evidence": [
+    {
+     "id": "3b17a6795484f151",
+     "record": "athena/MedicationRequest/rx",
+     "rule": "prescription",
+     "quote": "",
+     "said": "",
+     "wrote": "2026-05-02"
+    }
+   ],
+   "records": [
+    "athena/MedicationRequest/rx"
+   ],
+   "visits": [],
+   "id": "e166b8b6b67c7e1e"
+  },
+  {
+   "kind": "visit",
+   "title": "Cardiology Visit",
+   "start": "2026-05-14",
+   "end": "2026-05-14",
+   "precision": "day",
+   "shown": "May 14, 2026",
+   "dated": "happened",
+   "people": [
+    "Dr. Ellis Chen"
+   ],
+   "places": [
+    "UW Health"
+   ],
+   "evidence": [
+    {
+     "id": "6470377d1af5444b",
+     "record": "epic/Encounter/cardio",
+     "rule": "visit",
+     "quote": "",
+     "said": "",
+     "wrote": "2026-05-14"
+    }
+   ],
+   "records": [
+    "epic/DocumentReference/assessment",
+    "epic/Encounter/cardio",
+    "epic/Observation/bp"
+   ],
+   "visits": [
+    "epic/Encounter/cardio"
+   ],
+   "id": "51da59a3cc8121e2"
+  },
+  {
+   "kind": "note",
+   "title": "My dose note",
+   "start": "2026-05-18",
+   "end": "2026-05-18",
+   "precision": "day",
+   "shown": "May 18, 2026",
+   "dated": "happened",
+   "people": [],
+   "places": [
+    "My Notes"
+   ],
+   "evidence": [
+    {
+     "id": "422867072efceb7b",
+     "record": "dose",
+     "rule": "my-note",
+     "quote": "I took 5 mg because I felt dizzy.",
+     "said": "I took 5 mg because I felt dizzy.",
+     "wrote": "2026-05-18"
+    }
+   ],
+   "records": [
+    "dose"
+   ],
+   "visits": [],
+   "id": "5d44e38597a3954e"
+  },
+  {
+   "kind": "visit",
+   "title": "Medication Review",
+   "start": "2026-05-20",
+   "end": "2026-05-20",
+   "precision": "day",
+   "shown": "May 20, 2026",
+   "dated": "happened",
+   "people": [
+    "Dr. Lena Patel"
+   ],
+   "places": [
+    "Campbell Clinic Orthopaedics"
+   ],
+   "evidence": [
+    {
+     "id": "c2200f17d4d87476",
+     "record": "athena/Encounter/review",
+     "rule": "visit",
+     "quote": "",
+     "said": "",
+     "wrote": "2026-05-20"
+    }
+   ],
+   "records": [
+    "athena/DocumentReference/assessment",
+    "athena/Encounter/review"
+   ],
+   "visits": [
+    "athena/Encounter/review"
+   ],
+   "id": "9f8a9ac809c286c6"
+  }
+ ],
+ "problems": [
+  {
+   "id": "dizzy",
+   "title": "Dizziness on standing",
+   "date": "2026-05-08"
+  },
+  {
+   "id": "knee-pain",
+   "title": "Knee pain on stairs",
+   "date": "2026-05-06"
+  },
+  {
+   "id": "pressure-question",
+   "title": "Blood pressure changes",
+   "date": "2026-05-13"
+  },
+  {
+   "id": "sample-ankle",
+   "title": "Ankle pain after a fall",
+   "date": "2023-12-12",
+   "resolvedOn": "2025-01-08"
+  },
+  {
+   "id": "found#1",
+   "title": "High blood pressure",
+   "date": "2026-05-02",
+   "found": true,
+   "by": "record",
+   "visits": [],
+   "records": [
+    "htn"
+   ]
+  }
+ ],
+ "links": [
+  {
+   "event": "bf34098b8b85097d",
+   "problem": "sample-ankle",
+   "status": "confirmed",
+   "by": "me",
+   "why": "I linked it"
+  },
+  {
+   "event": "c8e8b31d8127409d",
+   "problem": "sample-ankle",
+   "status": "confirmed",
+   "by": "me",
+   "why": "I linked it"
+  },
+  {
+   "event": "51da59a3cc8121e2",
+   "problem": "dizzy",
+   "status": "confirmed",
+   "by": "me",
+   "why": "I linked it"
+  },
+  {
+   "event": "9f8a9ac809c286c6",
+   "problem": "dizzy",
+   "status": "confirmed",
+   "by": "me",
+   "why": "I linked it"
+  },
+  {
+   "event": "b81ac1967f23dd70",
+   "problem": "found#1",
+   "status": "suggested",
+   "by": "record",
+   "why": "The record names it"
+  }
+ ],
+ "asks": [],
+ "left": []
+}

@@ -1,0 +1,8 @@
+/* The arrow back to a popup that is not a record (a brief, an event) stays level with the record's title. */
+.rec-head .dialoghead > .dialogback { margin-top: 1px; }
+/* A 3D scan, in a frame like the one a page is drawn in. */
+.rec-solid { height: min(260px, 38vh); overflow: hidden; border: 1px solid var(--side); border-radius: var(--radius-panel); background: var(--side); }
+/* The frame reaches as far right as the header above it, whether or not the record is long enough to scroll: the scrollbar's room and the padding together match the popup's padding. */
+[data-record]:has(.rec-solid) { scrollbar-gutter: stable; padding-right: 17px; }
+/* On a phone the frame is shorter, so the button under it shows whole when the record opens. */
+@media (max-width: 500px) { [data-record]:has(.rec-solid) { padding-right: 7px; } .rec-solid { height: min(210px, 34vh); } }

@@ -1,0 +1,249 @@
+/* Where things stand: soft panels, set apart by space. One warm yellow for what is late, and nothing else is colored. */
+.ov { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; min-width: 0; }
+.ov-panel { min-width: 0; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--paper); }
+.ov-panel h2 { margin: 0 0 8px; font: 600 15px/1.3 var(--sans); }
+.ov-panel h3 { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.ov-list { margin: 0 -10px; padding: 0; list-style: none; }
+.ov-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: var(--radius); background: none; text-align: left; }
+.ov-row:hover { background: var(--hover); }
+.ov-row > svg { flex: none; color: var(--muted); }
+.ov-main { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.ov-main strong { font-weight: 600; overflow-wrap: anywhere; }
+.ov-main small { color: var(--muted); font-size: 12.5px; }
+.ov-main q { color: var(--ink); font-size: 13.5px; line-height: 1.45; quotes: "“" "”"; }
+.ov-row[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.ov-block > small { color: var(--muted); font-size: 12.5px; }
+p.ov-row { margin: 0; }
+p.ov-row:hover { background: none; }
+/* The lines of a note a next step was written in */
+.ov-passage { display: grid; gap: 8px; justify-items: start; margin: 2px 10px 10px; padding: 12px 14px; border-radius: 10px; background: var(--soft); }
+.ov-passage p { display: grid; gap: 3px; margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.ov-passage .at { color: var(--ink); font-weight: 550; }
+.ov-tag, .ov-due { flex: none; padding: 2px 10px; border-radius: 999px; background: var(--fill); color: var(--muted); font-size: 12px; font-style: normal; white-space: nowrap; }
+.ov-tags { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ov-due.late { background: #f8efd4; color: #6b5514; }
+.ov-tag.now { background: var(--tint); color: var(--green); font-weight: 600; }
+
+.ov-none { margin: 0; color: var(--muted); }
+
+/* The app's own errands: one line, in regular weight */
+.ov-quiet { padding-block: 12px; }
+.ov-one { display: grid; grid-template-columns: 126px minmax(0, 1fr); flex: 1; align-items: baseline; gap: 2px 0; min-width: 0; color: var(--muted); font-size: 13.5px; }
+.ov-one > span { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.ov-one b { color: var(--ink); font-weight: 550; }
+
+.ov-latest p, .ov-block p { margin: 0; }
+.ov-sub { margin: 8px 0 0; color: var(--muted); }
+
+.ov-block { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.ov-block > p, .ov-latest > p { overflow-wrap: anywhere; }
+.ov-block b, .ov-latest b { font-weight: 600; }
+.ov-block .pieces span, .ov-latest .pieces span { color: var(--muted); }
+.ov blockquote { display: -webkit-box; margin: 4px 0 0; overflow: hidden; color: var(--ink); font-size: 13.5px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; }
+
+
+/* One problem's page in My Health */
+.ov-latest blockquote { display: block; font-size: 15px; }
+.ov-two { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: start; }
+.ov-ep { align-items: start; }
+.ov-ep time, .ov-plain time { flex: none; width: 116px; padding-top: 1px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ov-ep > svg { margin-top: 3px; }
+.ov-plain { margin: 0; }
+.ov-plain li { display: flex; gap: 12px; padding: 8px 0; }
+.ov-two .ov-plain li { flex-wrap: wrap; gap: 2px 12px; }
+.ov-two .ov-plain time { width: 100%; }
+.ov-plain .ov-main strong { overflow-wrap: break-word; }
+.ov-plan { display: grid; gap: 18px; }
+.ov-plan h2 { margin: 0; }
+.ov-plan .ov-list { margin-top: -10px; margin-bottom: -8px; }
+.ov-plan .ov-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; }
+.ov-plan .ov-row .ov-tags { grid-area: 2 / 1; }
+.ov-plan .ov-row > svg { grid-area: 1 / 2; margin-top: 3px; }
+.ov-nameline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ov-add { display: inline-flex; align-items: center; gap: 6px; }
+.ov-asked { display: grid; gap: 10px; margin: 6px 0 0; }
+.ov-asked dt { overflow-wrap: anywhere; }
+.ov-asked dd { margin: 2px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+
+/* Loading */
+.ov-wait { display: grid; gap: 16px; min-height: 200px; align-content: start; }
+.ov-wait i { height: 14px; border-radius: 7px; background: var(--fill); }
+.ov-wait i:first-child { width: 40%; height: 40px; }
+.ov-wait i:nth-child(2) { width: 70%; }
+
+
+/* The pages answer to the room they are given, not the window's. */
+.ov-page { container: ov / inline-size; }
+.ov-since { color: var(--muted); font-size: 13px; }
+/* In one column, what is waiting comes right under the title, and the questions after the history. */
+@container ov (max-width: 720px) {
+  .ov-two { grid-template-columns: minmax(0, 1fr); }
+  .ov-col { display: contents; }
+  .ov-two > *, .ov-col > * { order: 2; }
+  .ov-col > .ov-first { order: 1; }
+  .ov-col > .ov-after { order: 3; }
+}
+@container ov (max-width: 520px) {
+  .ov-panel { padding: 18px 16px; }
+  .ov-quiet { padding-block: 10px; }
+  .ov-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; }
+  .ov-row > svg, .ov-ep > svg { grid-area: 1 / 2; margin-top: 3px; }
+  .ov-row .ov-tags, .ov-ep .ov-main { grid-column: 1 / -1; }
+  .ov-ep time, .ov-plain time { width: auto; }
+  .ov-plain li { flex-wrap: wrap; gap: 2px; }
+  .ov-one { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The year: twelve months, each its own block of days under their weekdays. A day is an empty square, filled green when something happened on it. */
+.cal { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.cal-card ul { margin: 0; padding: 0; list-style: none; }
+.cal h3 { margin: 0; }
+.cal-dot { flex: none; border-radius: 3px; background: var(--green); }
+
+/* The headline and the Sankey are read in one look, so they are never wider than that takes, in the middle of the page. */
+.cal-top { display: grid; gap: 14px; align-self: center; width: 100%; max-width: 760px; }
+.cal-top h2 { display: grid; align-content: end; margin: 0; min-height: var(--lines, 34px); font: 400 26px/34px var(--serif); text-align: center; text-wrap: balance; }
+/* Where the year went: problems on the left, what they were made of on the right. */
+.cal-went { position: relative; }
+.cal-went svg { display: block; }
+.cal-room { display: grid; align-content: start; min-height: var(--room, 0px); }
+.cal-top.alone h2 { align-content: center; min-height: calc(var(--lines, 34px) + var(--room, 0px)); }
+.cal-top.alone .cal-room { display: none; }
+/* The strip of years is always at the foot of the window, over whatever of the page is under it. */
+.cal-foot { position: sticky; bottom: 0; z-index: 2; margin: -18px -8px -20px; padding: 0 8px 12px; background: var(--bg); }
+/* Off a phone the page is as tall as the window: the calendar and the strip sit at its foot. The headline and its Sankey are one block in the middle of what is left,
+   the Sankey straight under the headline, so the two are never apart. In a short window the block is only as tall as the Sankey now showing. */
+@media (min-width: 700px) {
+  /* The window, less the line across the top while a refresh is going on. */
+  main.fit { display: flex; flex-direction: column; min-height: calc(100dvh - var(--gather-high, 0px)); padding-bottom: 20px; }
+  main.fit > .cal { flex: 1 0 auto; }
+  .cal-top { flex: 1 0 auto; align-content: center; }
+  .cal.short .cal-room { min-height: 0; }
+  /* There the headline stays at the top, so it does not move as the Sankey under it grows and shrinks. */
+  .cal.short .cal-top { align-content: start; }
+  .cal-top.alone h2 { align-content: end; min-height: var(--lines, 34px); }
+  .cal-top.alone .cal-room { display: grid; }
+ 
+}
+.cal-went path { fill: var(--tone); opacity: .32; transition: opacity .15s; }
+.cal-went path, .cal-went rect { cursor: pointer; }
+.cal-went path.dim { opacity: .07; }
+.cal-went rect { fill: var(--tone); }
+.cal-went rect.from { fill: var(--green); }
+.cal-went rect.none { fill: #aeb8b0; }
+/* A name is as wide as its words, beside the middle of its bar. A problem's name may take two lines. */
+.cal-from, .cal-to { position: absolute; transform: translateY(-50%); border-radius: 4px; font-size: 13.5px; line-height: 18px; }
+.cal-from, .cal-to { padding: 0; border: 0; background: none; transition: opacity .15s; }
+.cal-from:hover, .cal-to:hover { filter: none; }
+.cal-from { font-weight: 600; text-align: right; }
+/* A name too long for two lines ends in "…". */
+.cal-from span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: break-word; hyphens: auto; }
+.cal-from.none { color: var(--muted); font-weight: 500; }
+.cal-to { color: var(--muted); font-weight: 550; white-space: nowrap; }
+.cal-to b { color: var(--ink); font-weight: 600; }
+/* What was pressed is bold, and the rest steps back until it is pressed again. */
+.cal-from.on, .cal-to.on, .cal-to.on b { color: var(--ink); font-weight: 700; }
+.cal-from.off, .cal-to.off { opacity: .45; }
+.cal-from:focus-visible, .cal-to:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .cal-went path { transition: none; } }
+.cal-body { display: grid; }
+.cal-year { position: relative; padding: 20px 22px 22px; }
+/* --pitch is a day and the space after it, a whole number of pixels, so every square is as far from the next as any other. */
+.cal-months { display: grid; grid-template-columns: repeat(var(--across), max-content); justify-content: space-between; gap: 22px 0; margin-right: calc(-1 * var(--gap)); min-height: 120px; }
+.cal-month h3 { display: flex; align-items: baseline; gap: 5px; margin-bottom: 7px; color: var(--muted); font-size: 12.5px; font-weight: 600; line-height: 16px; }
+.cal-month.now h3 { color: var(--ink); }
+.cal-month { position: relative; }
+.cal-yr { height: 22px; font: 400 17px/20px var(--serif); letter-spacing: -.3px; }
+.cal-yr.up { position: absolute; bottom: 100%; left: 0; height: 20px; }
+.cal-week, .cal-days { display: grid; grid-template-columns: repeat(7, var(--pitch)); }
+.cal-week { margin-bottom: 4px; color: #93a097; font-size: 9.5px; font-weight: 600; line-height: 12px; }
+.cal-week span { width: calc(var(--pitch) - var(--gap)); text-align: center; }
+/* Under days this small the letters are smaller too, so no two touch, and a day's corners are smaller, so it stays a block. */
+.cal-months.tiny .cal-week { font-size: 7.5px; }
+.cal-months.least .cal-week { font-size: 7px; font-weight: 500; }
+.cal-months.tiny i.cal-day::before, .cal-months.tiny .cal-day.on, .cal-months.tiny .cal-dot { border-radius: 1.5px; }
+/* The shortest window: one row of months, and the calendar's own edges come in. */
+.cal.tight .ov-panel { padding-top: 12px; padding-bottom: 12px; }
+/* Every month has room for six weeks, so the calendar is as tall in any twelve months. */
+.cal-days { grid-template-rows: repeat(6, var(--pitch)); }
+/* A day with nothing on it is an empty square. */
+.cal-day { display: block; width: var(--pitch); height: var(--pitch); }
+i.cal-day::before { content: ""; display: block; width: calc(var(--pitch) - var(--gap)); height: calc(var(--pitch) - var(--gap)); border-radius: 3px; background: var(--fill); }
+/* A day still to come is an outline. Today has a green one. */
+i.cal-day.ahead::before { background: none; box-shadow: inset 0 0 0 1px var(--fill); }
+i.cal-day.today::before { background: none; box-shadow: inset 0 0 0 1.5px var(--green); }
+.cal-day.on.today .cal-dot { box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 3px var(--green); }
+/* The whole place of a day opens it, so no press has to be aimed, and no two days share a place. */
+/* The filled square starts where an empty one does, at the top left of its place. */
+.cal-day.on { display: flex; align-items: flex-start; justify-content: flex-start; padding: 0; border: 0; border-radius: 3px; background: none; transition: opacity .15s; }
+.cal-day.on .cal-dot { width: calc(var(--pitch) - var(--gap)); height: calc(var(--pitch) - var(--gap)); transition: box-shadow .1s; }
+.cal-day.on:hover { filter: none; }
+.cal-day.on:hover .cal-dot, .cal-day.on[aria-expanded="true"] .cal-dot { box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 3px var(--ink); }
+.cal-day.on:focus-visible { outline: none; }
+.cal-day.on:focus-visible .cal-dot { box-shadow: 0 0 0 1.5px var(--paper), 0 0 0 3.5px var(--focus); }
+.cal .dim { opacity: .16; }
+
+/* What a dot stands for */
+.cal-card { position: absolute; z-index: 5; display: flex; flex-direction: column; width: min(300px, calc(100% - 16px)); padding: 12px 6px 6px; border: 1px solid var(--line); border-radius: var(--radius-panel); background: var(--paper); box-shadow: 0 10px 34px rgb(20 50 40 / .16); animation: cal-in .12s ease-out; }
+@keyframes cal-in { from { opacity: 0; transform: translateY(-3px); } }
+.cal-card.up { animation-name: cal-up; }
+/* Shown by pointing, the card is only to be read, so the days under it can still be pointed at. Pressing the day keeps it open to press. */
+.cal-card:not(.held) { pointer-events: none; }
+@keyframes cal-up { from { opacity: 0; transform: translateY(3px); } }
+@media (prefers-reduced-motion: reduce) { .cal-card { animation: none; } .cal-dot { transition: none !important; } }
+.cal-card ul { min-height: 0; overflow-y: auto; }
+.cal-card h3 { padding: 0 10px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.cal-line { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: 10px; width: 100%; padding: 8px 10px; border-radius: var(--radius); text-align: left; }
+.cal-line:hover { background: var(--hover); filter: none; }
+.cal-line > i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--wash); color: color-mix(in srgb, var(--tone) 60%, #18271e); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, var(--paper)); }
+.cal-line > span { display: grid; gap: 1px; min-width: 0; padding-top: 2px; }
+.cal-line b { font-size: 13.5px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.cal-line small { color: var(--muted); font-size: 12.5px; }
+.cal-line > svg { margin-top: 5px; color: var(--muted); }
+
+/* Until its days have their size the page is measured but not shown. */
+.cal.settling { visibility: hidden; }
+html:has(.cal.settling) { overflow-y: hidden; }
+/* Waiting for the year: the mark at work in the middle of the page, shown only when the wait is long enough to notice. */
+.cal-wait { display: grid; place-items: center; min-height: 50vh; color: var(--green); }
+.cal-wait .logo { opacity: 0; animation: waited .3s .35s forwards; }
+@keyframes waited { to { opacity: 1; } }
+/* Every year there is, under the calendar: a line for each day with something, and the twelve months in view as a window to move. */
+.cal-strip { position: relative; margin-top: 7px; user-select: none; -webkit-user-select: none; }
+/* With nowhere to go there is no strip, and it takes no room. */
+.cal-strip:empty { margin: 0; }
+.cal-strip-hit { padding: 11px 0; cursor: pointer; touch-action: pan-y; }
+.cal-strip-track { position: relative; height: 22px; border-radius: 6px; background: var(--fill); }
+/* A day with something on it is a line as high as the band, cut to the band's round ends. */
+/* Each line is drawn as a border, not a filled box: on a scaled screen a browser gives every border of one width the same number of screen pixels,
+   where a thin box comes out a pixel wider or narrower by where it falls.
+   So one day alone is only a border, with no box to round a pixel wider. Days that touch are one filled block. */
+.cal-strip-track i { position: absolute; top: 0; width: 0; height: 100%; border-left: 2px solid var(--green); border-radius: 2px; pointer-events: none; }
+.cal-strip-track i.many { background: var(--green); }
+/* Where a year starts is a line in the color of its number, and it drops down to the number, as on a ruler. */
+/* The band is one piece and holds only days. Where a year starts there is a line under it, in the number's color, beside the number:
+   it goes as far below the digits as it starts above them. A year with no number, on a phone, has a short one, as the small marks on a ruler. */
+.cal-strip-track i.cut { width: 0; border: 0; border-radius: 0; background: none; }
+.cal-strip-track i.cut::after { content: ""; position: absolute; top: calc(100% + 6px); left: 0; width: 0; height: 4px; border-left: 1.5px solid var(--muted); }
+.cal-strip-track i.cut.named::after { height: 24px; }
+.cal-strip-days { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.cal-strip-win { position: absolute; top: -4px; bottom: -4px; border: 1.5px solid var(--green); border-radius: 7px; background: color-mix(in srgb, var(--green) 9%, transparent); cursor: grab; transition: left .15s ease-out; }
+.cal-strip-win:focus { outline: none; }
+.cal-strip-win.ring:focus { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cal-strip.moving, .cal-strip.moving .cal-strip-hit, .cal-strip.moving .cal-strip-win { cursor: grabbing; }
+.cal-strip.moving .cal-strip-win { transition: none; }
+.cal-strip-track b { position: absolute; z-index: 2; bottom: calc(100% + 9px); transform: translateX(-50%); padding: 3px 8px; border-radius: var(--radius-inner); background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; pointer-events: none; }
+.cal-strip-years { position: relative; height: 20px; margin-top: -1px; }
+.cal-strip-years span.first { padding-left: 1px; }
+/* A year's number is pressed to show that year: the whole stretch under the year takes the press, also under a year too narrow for its number. */
+.cal-strip-years span { position: absolute; min-width: max-content; min-height: 16px; padding-left: 6px; color: var(--muted); font-size: 11.5px; font-weight: 550; line-height: 16px; cursor: pointer; }
+.cal-strip-years span:hover { color: var(--ink); }
+/* On a phone the year takes a thumb: the press reaches down under the number. */
+.cal-strip-years span:not(:empty) { z-index: 1; }
+@media (max-width: 700px) { .cal-strip-years span { min-height: 32px; padding-bottom: 16px; } }
+@media (prefers-reduced-motion: reduce) { .cal-strip-win { transition: none; } }
+
+.cal-none { display: grid; gap: 16px; justify-items: center; align-content: center; min-height: 320px; }
+.cal-none h2 { margin: 0; font: 400 26px/1.15 var(--serif); }
+
+@container ov (max-width: 719px) { .cal-year { padding: 16px; } }

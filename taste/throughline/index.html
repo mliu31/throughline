@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taste · Throughline</title>
+<style>
+  :root { --canvas: #e6e8e2; --canvas-ink: #66706a; }
+  :root {
+    --taste-ground: #f7f8f2;
+    --taste-paper: #fffffb;
+    --taste-ink: #23392f;
+    --taste-ink-soft: #5e6e66;
+    --taste-line: #d9e0d6;
+    --taste-accent: #235644;
+    --taste-deep: #183f35;
+    --taste-tint: #d9ebc9;
+    --taste-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --taste-sans: "Inter", "Segoe UI", Arial, sans-serif;
+    --taste-radius: 7px;
+    --taste-radius-panel: 14px;
+  }
+</style>
+<script src="canvas.js"></script>
+</head>
+<body>
+<!--
+TASTE · THROUGHLINE
+Source:   this repo's public/ code and the running sample workspace · captured 2026-12-12
+          source.png is the reference: not committed, remove it before sharing
+          Where the code held near-duplicates, the most used value was kept (soft ink darkened from #65756d for contrast)
+Feels:    a field notebook for your health; warm paper, deep forest green, bookish headings over plain working text
+Rules:    - Headings serif 500, tracked tight: page 46/52 at -0.037em, section 26/30 at -0.033em; never bold
+          - Everything else sans at 12, 13 or 14 px; nothing smaller than 12; titles 650, controls 600, body 400
+          - Paper #fffffb panels on #f7f8f2 ground, split by 1px #d9e0d6 hairlines; panels have 0 shadow
+          - Three radii only: 14 on panels, 7 on controls and icon tiles, 5 on anything nested inside a control
+          - Green #235644 marks the 1 main action and links; pale #d9ebc9 marks where you are: page or open row
+          - Each record kind keeps 1 muted hue everywhere: the node, the icon tile and the tag always match
+Swaps:    none; system faces (Iowan on Apple, Palatino on Windows), Inter falls back to Segoe UI
+Avoid:    pure grey, pure white panels, uppercase labels, shadows on cards, a second bright accent, text under 12px
+-->
+
+<template id="source" data-name="Source · health map, sample workspace" data-w="720">
+  <style>:host { display: block; background: var(--taste-ground); } img { display: block; width: 100%; }</style>
+  <img src="source.png" alt="The app's health map screen with a dark green sidebar and a graph of linked records">
+</template>
+
+<template id="palette" data-name="Palette · paper, forest green and five record hues" data-w="680">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font: 13px/18px var(--taste-sans); }
+    .wrap { padding: 28px; }
+    .strip { display: flex; height: 120px; border-radius: 14px; overflow: hidden; outline: 1px solid var(--taste-line); }
+    .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 20px; }
+    .keys i { display: block; width: 18px; height: 18px; border-radius: 5px; margin-bottom: 8px; outline: 1px solid var(--taste-line); }
+    .role { color: var(--taste-ink-soft); font-size: 12px; }
+  </style>
+  <div class="wrap">
+    <div class="strip">
+      <div style="flex:56;background:#fffffb"></div><div style="flex:22;background:#f7f8f2"></div><div style="flex:12;background:#183f35"></div><div style="flex:4;background:#235644"></div><div style="flex:2;background:#d9ebc9"></div><div style="flex:1;background:#9e85b0"></div><div style="flex:1;background:#739ab0"></div><div style="flex:1;background:#be9758"></div><div style="flex:1;background:#bd8077"></div>
+    </div>
+    <div class="keys">
+      <div><i style="background:#fffffb"></i>#fffffb<div class="role">paper · every panel</div></div>
+      <div><i style="background:#f7f8f2"></i>#f7f8f2<div class="role">ground · behind panels</div></div>
+      <div><i style="background:#183f35"></i>#183f35<div class="role">deep · sidebar</div></div>
+      <div><i style="background:#235644"></i>#235644<div class="role">accent · action, link</div></div>
+      <div><i style="background:#d9ebc9"></i>#d9ebc9<div class="role">tint · current page, open row</div></div>
+      <div><i style="background:#23392f"></i>#23392f<div class="role">ink · titles, body</div></div>
+      <div><i style="background:#5e6e66"></i>#5e6e66<div class="role">soft ink · dates, names</div></div>
+      <div><i style="background:#d9e0d6"></i>#d9e0d6<div class="role">line · all hairlines</div></div>
+      <div><i style="background:#9e85b0"></i>#9e85b0<div class="role">visits</div></div>
+      <div><i style="background:#739ab0"></i>#739ab0<div class="role">tests</div></div>
+      <div><i style="background:#be9758"></i>#be9758<div class="role">treatments, conditions</div></div>
+      <div><i style="background:#bd8077"></i>#bd8077<div class="role">body systems</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="fonts" data-name="Fonts · bookish serif over a plain sans" data-w="640">
+  <style>
+    :host { display: block; background: var(--taste-paper); color: var(--taste-ink); }
+    .card { padding: 28px; display: grid; grid-template-columns: 170px 1fr; gap: 12px 28px; align-items: center; }
+    .aa { font-size: 112px; line-height: 1; } .serif { font-family: var(--taste-serif); } .sans { font-family: var(--taste-sans); }
+    .set { font-size: 17px; line-height: 26px; color: var(--taste-ink-soft); overflow-wrap: anywhere; }
+    .w { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--taste-line); font-size: 20px; }
+    .w span { font: 400 12px/18px var(--taste-sans); color: var(--taste-ink-soft); letter-spacing: 0; }
+  </style>
+  <div class="card">
+    <div class="aa serif" style="font-weight:500;letter-spacing:-.037em">Aa</div><div class="set serif">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="w serif" style="font-weight:500;letter-spacing:-.033em">Sleeping through the night <span>Iowan Old Style / Palatino · 500 · headings</span></div>
+    <div class="w serif" style="font-style:italic">“It wakes me around three.” <span>400 italic · the patient’s own words</span></div>
+    <div class="aa sans">Aa</div><div class="set sans">ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789</div>
+    <div class="w sans" style="font-weight:650">Sleep study <span>Inter / Segoe UI · 650 · record titles</span></div>
+    <div class="w sans" style="font-weight:600">Save note <span>600 · buttons, field labels</span></div>
+    <div class="w sans">Northside Sleep Clinic <span>400 · body, names, dates</span></div>
+  </div>
+</template>
+
+<template id="type-scale" data-name="Type scale · page title to caption" data-w="720">
+  <style>
+    :host { display: block; background: var(--taste-ground); color: var(--taste-ink); font-family: var(--taste-sans); }
+    .row { display: grid; grid-template-columns: 1fr 230px; align-items: baseline; gap: 24px; padding: 13px 28px; border-top: 1px solid var(--taste-line); }
+    .row:first-child { border-top: 0; padding-top: 28px; } .row:last-child { padding-bottom: 28px; }
+    .label { font-size: 12px; line-height: 17px; color: var(--taste-ink-soft); }
+  </style>
+  <div class="row"><span style="font:500 46px/52px var(--taste-serif);letter-spacing:-.037em">Medicines</span><span class="label">page · 500 · 46/52 · −0.037em</span></div>
+  <div class="row"><span style="font:500 26px/30px var(--taste-serif);letter-spacing:-.033em">Taken this month</span><span class="label">section · 500 · 26/30 · −0.033em</span></div>
+  <div class="row"><span style="font:italic 400 15px/21px var(--taste-serif);color:#536555">“I forget the evening one.”</span><span class="label">quote · 400 italic · 15/21 · 0</span></div>
+  <div class="row"><span style="font:650 14px/20px var(--taste-sans)">Vitamin D, 1000 IU</span><span class="label">title · 650 · 14/20 · 0</span></div>
+  <div class="row"><span style="font:400 14px/20px var(--taste-sans)">Take one each morning with food.</span><span class="label">body · 400 · 14/20 · 0</span></div>
+  <div class="row"><span style="font:600 13px/19px var(--taste-sans)">Add medicine</span><span class="label">control · 600 · 13/19 · 0</span></div>
+  <div class="row"><span style="font:400 12px/17px var(--taste-sans);color:var(--taste-ink-soft)">Started Mar 3, 2026</span><span class="label">caption · 400 · 12/17 · 0</span></div>
+</template>
+
+<template id="signature" data-name="Signature · records branching from one problem" data-w="900" data-h="420">
+  <style>
+    :host { display: block; height: 100%; background-color: #fafbf5; background-image: radial-gradient(ellipse at 50% 47%, transparent 30%, #f5f7ec80 90%), radial-gradient(#9aaa8b42 .65px, transparent .9px); background-size: 100% 100%, 18px 18px; }
+    svg { display: block; width: 900px; height: 420px; } text { text-anchor: middle; font: 580 14px var(--taste-sans); fill: #35483e; paint-order: stroke; stroke: #fafbf5; stroke-width: 5px; stroke-linejoin: round; }
+    .cap { font: 500 12px var(--taste-sans); fill: var(--taste-ink-soft); } .main { font: 600 17px var(--taste-serif); fill: #205440; }
+    path.l { fill: none; stroke: #b9c3bc; stroke-width: 1.25; } .dash { stroke-dasharray: 4 4; }
+    .i { fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <svg viewBox="0 0 900 420" role="img" aria-label="Poor sleep linked to a clinic visit, a sleep study, a medicine and a personal note">
+    <path class="l" d="M150 200 390 100M150 200 390 300M390 100 640 70M390 300 640 220M640 220 800 320"/><path class="l dash" d="M390 300 640 360"/>
+    <circle cx="150" cy="200" r="29" fill="none" stroke="#79a18a" stroke-width="1.4"/><circle cx="150" cy="200" r="24" fill="#285a47" stroke="#214837"/><path class="i" stroke="#f7f6e5" d="M155 190a11 11 0 1 0 6 15 9 9 0 0 1-6-15Z"/>
+    <text class="main" x="150" y="250">Poor sleep</text><text class="cap" x="150" y="268">Problem · Feb 2</text>
+    <circle cx="390" cy="100" r="17" fill="#ece6f2" stroke="#c0b0cb"/><path class="i" stroke="#735f80" d="M384 108v-14h12v14m-8 0v-4h4v4m-2-11v4m-2-2h4"/><text x="390" y="137">Sleep clinic</text><text class="cap" x="390" y="154">Visit · Mar 9</text>
+    <circle cx="640" cy="70" r="17" fill="#deebf1" stroke="#a6bfcd"/><path class="i" stroke="#527080" d="M631 76h18M633 76v-5m5 5v-11m5 11v-7m4 7v-13"/><text x="640" y="107">Overnight study</text><text class="cap" x="640" y="124">Test · Mar 21</text>
+    <circle cx="390" cy="300" r="17" fill="#ece6f2" stroke="#c0b0cb"/><path class="i" stroke="#735f80" d="M384 308v-14h12v14m-8 0v-4h4v4m-2-11v4m-2-2h4"/><text x="390" y="337">Follow-up call</text><text class="cap" x="390" y="354">Visit · Apr 4</text>
+    <circle cx="640" cy="220" r="17" fill="#f5eacd" stroke="#d5bc91"/><path class="i" stroke="#8c6f43" d="M632 216h16v8h-16zM640 216v8"/><text x="640" y="257">Melatonin</text><text class="cap" x="640" y="274">Treatment · Apr 4</text>
+    <circle cx="640" cy="360" r="17" fill="#dfede6" stroke="#aac2ba"/><path class="i" stroke="#5a7369" d="M634 352h8l4 4v12h-12zM638 360h5m-5 4h4"/><text x="640" y="397">Coffee diary</text>
+    <circle cx="800" cy="320" r="17" fill="#dfede6" stroke="#aac2ba"/><path class="i" stroke="#5a7369" d="M794 312h8l4 4v12h-12zM798 320h5m-5 4h4"/><text x="800" y="357">Slept until six</text><text class="cap" x="800" y="374">Patient note · Apr 19</text>
+  </svg>
+</template>
+
+<template id="buttons" data-name="Button · main and quiet, every state" data-w="600">
+  <style>
+    :host { display: block; background: var(--taste-ground); font-family: var(--taste-sans); }
+    .grid { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 14px 22px; padding: 28px; align-items: center; justify-items: start; }
+    .label { font-size: 12px; color: var(--taste-ink-soft); }
+    button { font: 600 13px/19px var(--taste-sans); color: var(--taste-ink); background: var(--taste-paper); border: 1px solid #cbd5c9; border-radius: var(--taste-radius); padding: 9px 14px; cursor: pointer; }
+    .primary { color: #fff; background: var(--taste-accent); border-color: var(--taste-accent); }
+    button:hover, .is-hover { filter: brightness(.95); } button:focus-visible, .is-focus { outline: 2px solid var(--taste-accent); outline-offset: 3px; } button:disabled { opacity: .6; cursor: default; }
+  </style>
+  <div class="grid">
+    <span class="label">Rest</span><span class="label">Hover</span><span class="label">Focus</span><span class="label">Disabled</span>
+    <button class="primary" type="button">Save note</button><button class="primary is-hover" type="button">Save note</button><button class="primary is-focus" type="button">Save note</button><button class="primary" type="button" disabled>Save note</button>
+    <button type="button">Print list</button><button class="is-hover" type="button">Print list</button><button class="is-focus" type="button">Print list</button><button type="button" disabled>Print list</button>
+  </div>
+</template>
+
+<template id="toggle" data-name="Toggle · one of three" data-w="360">
+  <style>
+    :host { display: block; background: var(--taste-ground); padding: 28px; }
+    div { display: inline-flex; gap: 3px; padding: 3px; background: #e9eee5; border-radius: var(--taste-radius); }
+    button { font: 600 13px/19px var(--taste-sans); border: 0; background: none; color: var(--taste-ink-soft); padding: 7px 13px; border-radius: 5px; cursor: pointer; }
+    button:hover { color: var(--taste-accent); } button[aria-pressed=true] { color: var(--taste-accent); background: var(--taste-paper); box-shadow: 0 1px 2px #203b2520; }
+    button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+  </style>
+  <div role="group" aria-label="Period"><button type="button" aria-pressed="true">Week</button><button type="button" aria-pressed="false">Month</button><button type="button" aria-pressed="false">Year</button></div>
+</template>
+<script>taste.setup('toggle', (root) => root.querySelector('div').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) root.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b)) }))</script>
+
+<template id="sidebar" data-name="Navigation · current page on deep green" data-w="250">
+  <style>
+    :host { display: block; background: var(--taste-deep); padding: 24px 20px; }
+    button { display: flex; align-items: center; gap: 12px; width: 100%; font: 500 14px/20px var(--taste-sans); color: #d3e2d7; background: none; border: 0; border-radius: var(--taste-radius); padding: 11px 13px; margin: 0 0 4px; text-align: left; cursor: pointer; }
+    button:hover { background: #265044; } button[aria-current] { background: var(--taste-tint); color: #244735; font-weight: 650; } button:focus-visible { outline: 2px solid var(--taste-tint); outline-offset: 3px; }
+    svg { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <button type="button" aria-current="page"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9H4zM10 20v-6h4v6"/></svg>Today</button>
+  <button type="button"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M4 9h16v7H4zM12 9v7"/></svg>Medicines</button>
+  <button type="button"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M4 20V10m5 10V4m6 16v-8m5 8V7"/></svg>Trends</button>
+</template>
+
+<template id="rows" data-name="List · record rows with their kind" data-w="620">
+  <style>
+    :host { display: block; background: var(--taste-ground); padding: 24px; }
+    .card { background: var(--taste-paper); border: 1px solid var(--taste-line); border-radius: var(--taste-radius-panel); padding: 8px 20px; }
+    button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; font: 400 14px/20px var(--taste-sans); color: var(--taste-ink); background: none; border: 0; border-bottom: 1px solid var(--taste-line); padding: 12px 0; cursor: pointer; }
+    button:last-child { border: 0; } button:hover strong { color: var(--taste-accent); } button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 3px; }
+    i { width: 34px; height: 34px; flex: none; border-radius: var(--taste-radius); display: grid; place-items: center; background: var(--wash); color: var(--mark); } strong { display: block; font-weight: 650; } small, time { font-size: 12px; line-height: 17px; color: var(--taste-ink-soft); } time { margin-left: auto; white-space: nowrap; }
+    svg { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+  <div class="card">
+    <button type="button"><i style="--wash:#ece6f2;--mark:#735f80"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M5 21V5h14v16m-9 0v-5h4v5M12 8v5m-2.5-2.5h5"/></svg></i><span><strong>Hearing check</strong><small>Lakeside Audiology · Dr. Noor Amin</small></span><time>Jun 2, 2026</time></button>
+    <button type="button"><i style="--wash:#deebf1;--mark:#527080"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M3 19h18M6 19v-6m5 6V6m5 13v-9"/></svg></i><span><strong>Audiogram</strong><small>Lakeside Audiology · Dr. Noor Amin</small></span><time>Jun 2, 2026</time></button>
+    <button type="button"><i style="--wash:#f5eacd;--mark:#8c6f43"><svg width="17" height="17" viewBox="0 0 24 24"><path d="M3 8h18v8H3zM12 8v8"/></svg></i><span><strong>Ear drops</strong><small>Two drops, twice a day</small></span><time>Jun 3, 2026</time></button>
+  </div>
+</template>
+
+<template id="open-row" data-name="Disclosure · closed and open" data-w="620">
+  <style>
+    :host { display: block; background: var(--taste-ground); padding: 24px; }
+    .card { background: var(--taste-paper); border: 1px solid var(--taste-line); border-radius: var(--taste-radius-panel); overflow: clip; font: 400 14px/20px var(--taste-sans); color: var(--taste-ink); }
+    summary { display: grid; grid-template-columns: 98px 1fr auto; gap: 10px; padding: 13px 20px; list-style: none; cursor: pointer; } summary::-webkit-details-marker { display: none; } details + details { border-top: 1px solid var(--taste-line); }
+    time { font-size: 13px; font-weight: 650; color: var(--taste-accent); } strong { display: block; font-weight: 650; } small { font-size: 12px; color: var(--taste-ink-soft); }
+    summary:hover { background: #f3f5ee; } [open] > summary { background: var(--taste-tint); } [open] > summary small { color: #46594f; } [open] > summary:hover { background: #cfe4bd; }
+    summary:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: -4px; }
+    svg { fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; } [open] svg { transform: rotate(90deg); } p { margin: 0; padding: 14px 20px 14px 128px; }
+  </style>
+  <div class="card">
+    <details open><summary><time>Aug 11, 2026</time><span><strong>Eye exam</strong><small>Optometry · Dr. Ivo Brandt</small></span><svg width="16" height="16" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></summary><p>New reading glasses. Come back in two years.</p></details>
+    <details><summary><time>Jul 8, 2024</time><span><strong>Contact lens fitting</strong><small>Optometry · Dr. Ivo Brandt</small></span><svg width="16" height="16" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></summary><p>Daily lenses, both eyes.</p></details>
+  </div>
+</template>
+
+<template id="fields" data-name="Field · text, choice and tag" data-w="420">
+  <style>
+    :host { display: block; background: var(--taste-paper); padding: 24px; font-family: var(--taste-sans); color: var(--taste-ink); }
+    label { display: block; font-size: 12px; line-height: 17px; font-weight: 600; margin-bottom: 14px; }
+    input, select { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; font: 400 14px/20px var(--taste-sans); color: inherit; background: #fff; border: 1px solid #bdcabb; border-radius: var(--taste-radius); padding: 8px 10px; } ::placeholder { color: var(--taste-ink-soft); }
+    input:focus-visible, select:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 2px; }
+    span { display: inline-block; font-size: 12px; line-height: 17px; font-weight: 600; padding: 3px 8px; border-radius: 5px; background: #ece6f2; color: #604f6a; }
+  </style>
+  <label>What happened?<input type="text" placeholder="In your own words"></label>
+  <label>Who did you see?<select><option>Choose a clinician</option><option>Dr. Noor Amin</option></select></label>
+  <span>Visit</span>
+</template>
+
+<template id="application" data-name="Application · a refill reminder" data-w="440">
+  <style>
+    :host { display: block; background: var(--taste-ground); padding: 28px; font: 400 14px/20px var(--taste-sans); color: var(--taste-ink); }
+    .card { background: var(--taste-paper); border: 1px solid var(--taste-line); border-radius: var(--taste-radius-panel); overflow: clip; } .body { padding: 20px; }
+    .tag { display: inline-block; font-size: 12px; line-height: 17px; font-weight: 600; padding: 3px 8px; border-radius: 5px; background: #f5eacd; color: #71572f; }
+    h3 { font: 500 26px/30px var(--taste-serif); letter-spacing: -.033em; margin: 10px 0 8px; } p { margin: 0; color: var(--taste-ink-soft); font-size: 13px; }
+    .foot { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--taste-line); } button { font: 600 13px/19px var(--taste-sans); padding: 9px 14px; border-radius: var(--taste-radius); border: 1px solid #cbd5c9; background: var(--taste-paper); color: var(--taste-ink); cursor: pointer; }
+    .primary { background: var(--taste-accent); border-color: var(--taste-accent); color: #fff; } button:hover { filter: brightness(.95); } button:focus-visible { outline: 2px solid var(--taste-accent); outline-offset: 3px; }
+  </style>
+  <div class="card"><div class="body"><span class="tag">Treatment</span><h3>Five tablets left</h3><p>Your last refill was on Nov 12. The pharmacy needs two days to prepare the next one.</p></div><div class="foot"><button class="primary" type="button">Request refill</button><button type="button">Remind me later</button></div></div>
+</template>
+</body>
+</html>

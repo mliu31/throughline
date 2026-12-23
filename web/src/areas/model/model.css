@@ -1,0 +1,7 @@
+/* A 3D scan, filling the frame it is given. It is drawn on the sidebar's dark green, so its pale surface and its outline
+   stand out. Until it is drawn, the app's mark waits in the middle with its line running, as it does wherever the app is working. */
+.model3d { position: relative; display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; overflow: hidden; background: var(--side); color: #d3e2d7; }
+.model3d canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; }
+.model3d canvas:active { cursor: grabbing; }
+.model3d canvas:focus-visible { outline: 2px solid #f1f3df; outline-offset: -3px; border-radius: inherit; }
+.model3d .wait { color: inherit; }

@@ -1,0 +1,21 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "throughline",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "server/dev.mjs"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "mockups",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        ".aster/mockups/serve.mjs"
+      ],
+      "port": 5190
+    }
+  ]
+}

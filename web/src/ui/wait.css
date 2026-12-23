@@ -1,0 +1,11 @@
+/* The app's mark with its line running, wherever something is still coming. */
+.wait { display: grid; place-items: center; color: var(--green); }
+/* A page that has not opened yet: the mark is halfway down the window, in the middle of the page's column, whatever heading the page has above it. */
+:where(#root) > .main:has(.wait.page) { position: relative; }
+.wait.page { position: absolute; inset: 0 0 auto; height: 100vh; height: 100dvh; pointer-events: none; }
+/* A small one, where words will come. Words about the wait sit beside it. */
+.wait.line { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.wait.line .logo { flex: none; color: var(--green); }
+/* A wait that is usually over at once shows only after a moment. */
+.wait:not(.now) > * { opacity: 0; animation: wait-in .3s .35s forwards; }
+@keyframes wait-in { to { opacity: 1; } }

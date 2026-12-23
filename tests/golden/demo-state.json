@@ -1,0 +1,604 @@
+{
+ "patient": "Avery Morgan",
+ "demo": true,
+ "nodes": [
+  {
+   "id": "heart",
+   "kind": "system",
+   "title": "Heart & circulation",
+   "text": "Cardiology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "musculoskeletal",
+   "kind": "system",
+   "title": "Bones, joints & muscles",
+   "text": "Orthopedics, sports medicine, and rheumatology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "nervous",
+   "kind": "system",
+   "title": "Brain & nerves",
+   "text": "Neurology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "lungs",
+   "kind": "system",
+   "title": "Lungs & breathing",
+   "text": "Pulmonology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "digestive",
+   "kind": "system",
+   "title": "Digestion & liver",
+   "text": "Gastroenterology and hepatology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "renal",
+   "kind": "system",
+   "title": "Kidneys & urinary tract",
+   "text": "Nephrology and urology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "endocrine",
+   "kind": "system",
+   "title": "Hormones & metabolism",
+   "text": "Endocrinology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "immune",
+   "kind": "system",
+   "title": "Allergies & immunity",
+   "text": "Allergy and immunology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "blood",
+   "kind": "system",
+   "title": "Blood & clotting",
+   "text": "Hematology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "skin",
+   "kind": "system",
+   "title": "Skin, hair & nails",
+   "text": "Dermatology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "eyes",
+   "kind": "system",
+   "title": "Eyes & vision",
+   "text": "Ophthalmology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "ent",
+   "kind": "system",
+   "title": "Ears, nose & throat",
+   "text": "Otolaryngology and audiology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "oral",
+   "kind": "system",
+   "title": "Mouth & teeth",
+   "text": "Dentistry and oral medicine",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "reproductive",
+   "kind": "system",
+   "title": "Reproductive & sexual health",
+   "text": "Obstetrics, gynecology, and urology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "mental",
+   "kind": "system",
+   "title": "Mental health",
+   "text": "Psychiatry and psychology",
+   "group": "Care areas",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "sleep",
+   "kind": "system",
+   "title": "Sleep",
+   "text": "Sleep medicine",
+   "group": "Care areas",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "infection",
+   "kind": "system",
+   "title": "Infections",
+   "text": "Infectious disease",
+   "group": "Care areas",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "cancer",
+   "kind": "system",
+   "title": "Cancer care",
+   "text": "Oncology",
+   "group": "Care areas",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "epic/Encounter/cardio",
+   "kind": "visit",
+   "title": "Cardiology visit",
+   "date": "2026-05-14",
+   "text": "Investigated a cardiovascular explanation for dizziness on standing. Standing blood pressure obtained. Cause remains open.",
+   "source": "epic",
+   "author": "Dr. Ellis Chen",
+   "hasRaw": true,
+   "facts": [
+    [
+     "Who",
+     [
+      "Dr. Ellis Chen"
+     ]
+    ]
+   ],
+   "resourceType": "Encounter",
+   "searches": [],
+   "encounterReferences": [],
+   "resultReferences": [],
+   "requestReferences": [],
+   "requestNames": {},
+   "completed": true,
+   "encounterStatus": "finished",
+   "encounterStart": "2026-05-14",
+   "specialty": "Cardiology",
+   "department": "",
+   "organization": "",
+   "visitTypes": [
+    "Cardiology visit"
+   ],
+   "mode": "",
+   "reasons": [],
+   "diagnoses": [],
+   "clinicians": [
+    "Dr. Ellis Chen"
+   ]
+  },
+  {
+   "id": "epic/Observation/bp",
+   "kind": "test",
+   "title": "Standing blood pressure",
+   "date": "2026-05-14",
+   "text": "Seated 118/76 mmHg, standing 108/72 mmHg at 3 minutes.",
+   "source": "epic",
+   "author": "Dr. Ellis Chen",
+   "hasRaw": true,
+   "facts": [],
+   "resourceType": "Observation",
+   "searches": [],
+   "encounterReferences": [
+    {
+     "id": "epic/Encounter/cardio",
+     "display": ""
+    }
+   ],
+   "resultReferences": [],
+   "requestReferences": [],
+   "requestNames": {}
+  },
+  {
+   "id": "athena/Encounter/review",
+   "kind": "visit",
+   "title": "Medication review",
+   "date": "2026-05-20",
+   "text": "Considered a possible medication effect. The chart lists 10 mg of lisinopril. A medication effect has not been established.",
+   "source": "athena",
+   "author": "Dr. Lena Patel",
+   "hasRaw": true,
+   "facts": [
+    [
+     "Who",
+     [
+      "Dr. Lena Patel"
+     ]
+    ]
+   ],
+   "resourceType": "Encounter",
+   "searches": [],
+   "encounterReferences": [],
+   "resultReferences": [],
+   "requestReferences": [],
+   "requestNames": {},
+   "completed": true,
+   "encounterStatus": "finished",
+   "encounterStart": "2026-05-20",
+   "specialty": "",
+   "department": "",
+   "organization": "",
+   "visitTypes": [
+    "Medication review"
+   ],
+   "mode": "",
+   "reasons": [],
+   "diagnoses": [],
+   "clinicians": [
+    "Dr. Lena Patel"
+   ]
+  },
+  {
+   "id": "athena/MedicationRequest/rx",
+   "kind": "treatment",
+   "title": "Lisinopril",
+   "date": "2026-05-02",
+   "text": "10 mg prescribed once daily for hypertension.",
+   "source": "athena",
+   "author": "Dr. Lena Patel",
+   "hasRaw": true,
+   "facts": [],
+   "resourceType": "MedicationRequest",
+   "searches": [],
+   "encounterReferences": [],
+   "resultReferences": [],
+   "requestReferences": [],
+   "requestNames": {}
+  },
+  {
+   "id": "dizzy",
+   "kind": "problem",
+   "title": "Dizziness on standing",
+   "text": "I get dizzy when I stand up.",
+   "source": "journal",
+   "author": "Avery Morgan",
+   "date": "2026-05-08",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "dose",
+   "kind": "note",
+   "title": "My dose note",
+   "text": "I took 5 mg because I felt dizzy.",
+   "source": "journal",
+   "author": "Avery Morgan",
+   "date": "2026-05-18",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "htn",
+   "kind": "condition",
+   "title": "Hypertension",
+   "source": "athena",
+   "author": "Dr. Lena Patel",
+   "date": "2026-05-02",
+   "text": "Hypertension is the recorded indication for lisinopril.",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "pressure-question",
+   "kind": "problem",
+   "title": "Blood pressure changes",
+   "text": "I want to understand my blood pressure readings.",
+   "source": "journal",
+   "author": "Avery Morgan",
+   "date": "2026-05-13",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "knee-pain",
+   "kind": "problem",
+   "title": "Knee pain on stairs",
+   "text": "My knee hurts when I walk downstairs.",
+   "source": "journal",
+   "author": "Avery Morgan",
+   "date": "2026-05-06",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "epic/DocumentReference/assessment",
+   "kind": "document",
+   "title": "Cardiology visit assessment",
+   "date": "2026-05-14",
+   "text": "Investigated a cardiovascular explanation for dizziness on standing. Standing blood pressure obtained. Cause remains open.",
+   "source": "epic",
+   "author": "Dr. Ellis Chen",
+   "attachments": [
+    {
+     "contentType": "text/plain",
+     "title": "Cardiology visit assessment",
+     "available": true
+    }
+   ],
+   "hasRaw": true,
+   "facts": [
+    [
+     "Who",
+     [
+      "Dr. Ellis Chen"
+     ]
+    ]
+   ],
+   "resourceType": "DocumentReference",
+   "searches": [],
+   "documentNumbers": [],
+   "practiceSetting": "",
+   "encounterReferences": [
+    {
+     "id": "epic/Encounter/cardio",
+     "display": ""
+    }
+   ],
+   "resultReferences": [],
+   "requestReferences": [],
+   "requestNames": {}
+  },
+  {
+   "id": "athena/DocumentReference/assessment",
+   "kind": "document",
+   "title": "Medication review assessment",
+   "date": "2026-05-20",
+   "text": "Considered a possible medication effect. The chart lists 10 mg of lisinopril. A medication effect has not been established.",
+   "source": "athena",
+   "author": "Dr. Lena Patel",
+   "attachments": [
+    {
+     "contentType": "text/plain",
+     "title": "Medication review assessment",
+     "available": true
+    }
+   ],
+   "hasRaw": true,
+   "facts": [
+    [
+     "Who",
+     [
+      "Dr. Lena Patel"
+     ]
+    ]
+   ],
+   "resourceType": "DocumentReference",
+   "searches": [],
+   "documentNumbers": [],
+   "practiceSetting": "",
+   "encounterReferences": [
+    {
+     "id": "athena/Encounter/review",
+     "display": ""
+    }
+   ],
+   "resultReferences": [],
+   "requestReferences": [],
+   "requestNames": {}
+  },
+  {
+   "id": "sample-ankle",
+   "kind": "problem",
+   "source": "journal",
+   "author": "Avery Morgan",
+   "title": "Ankle pain after a fall",
+   "text": "My ankle hurts when I walk.",
+   "date": "2023-12-12",
+   "resolvedOn": "2025-01-08",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "sample-ankle-visit",
+   "kind": "visit",
+   "source": "paper",
+   "author": "Dr. Sam Lee",
+   "title": "Ankle follow-up",
+   "text": "Reviewed walking comfort and recovery.",
+   "date": "2024-01-10",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "sample-ankle-recovery",
+   "kind": "note",
+   "source": "journal",
+   "author": "Avery Morgan",
+   "title": "Walking comfortably again",
+   "text": "My ankle feels back to normal.",
+   "date": "2025-01-08",
+   "hasRaw": false,
+   "searches": []
+  }
+ ],
+ "edges": [
+  {
+   "id": "dizzy|discussed at|epic/Encounter/cardio",
+   "from": "dizzy",
+   "to": "epic/Encounter/cardio",
+   "label": "discussed at",
+   "evidence": "epic/DocumentReference/assessment"
+  },
+  {
+   "id": "dizzy|discussed at|athena/Encounter/review",
+   "from": "dizzy",
+   "to": "athena/Encounter/review",
+   "label": "discussed at",
+   "evidence": "athena/DocumentReference/assessment"
+  },
+  {
+   "id": "epic/Encounter/cardio|investigated|heart",
+   "from": "epic/Encounter/cardio",
+   "to": "heart",
+   "label": "investigated",
+   "evidence": "epic/DocumentReference/assessment"
+  },
+  {
+   "id": "athena/Encounter/review|effect considered|athena/MedicationRequest/rx",
+   "from": "athena/Encounter/review",
+   "to": "athena/MedicationRequest/rx",
+   "label": "effect considered",
+   "evidence": "athena/DocumentReference/assessment"
+  },
+  {
+   "id": "epic/Observation/bp|measured at|epic/Encounter/cardio",
+   "from": "epic/Observation/bp",
+   "to": "epic/Encounter/cardio",
+   "label": "measured at",
+   "evidence": "epic/Observation/bp"
+  },
+  {
+   "id": "dose|I noticed this after|athena/MedicationRequest/rx",
+   "from": "dose",
+   "to": "athena/MedicationRequest/rx",
+   "label": "I noticed this after",
+   "evidence": "dose"
+  },
+  {
+   "id": "athena/MedicationRequest/rx|prescribed for|htn",
+   "from": "athena/MedicationRequest/rx",
+   "to": "htn",
+   "label": "prescribed for",
+   "evidence": "athena/MedicationRequest/rx"
+  },
+  {
+   "id": "epic/DocumentReference/assessment|recorded at|epic/Encounter/cardio",
+   "from": "epic/DocumentReference/assessment",
+   "to": "epic/Encounter/cardio",
+   "label": "recorded at",
+   "evidence": "epic/DocumentReference/assessment"
+  },
+  {
+   "id": "athena/DocumentReference/assessment|recorded at|athena/Encounter/review",
+   "from": "athena/DocumentReference/assessment",
+   "to": "athena/Encounter/review",
+   "label": "recorded at",
+   "evidence": "athena/DocumentReference/assessment"
+  },
+  {
+   "id": "pressure-question|tracked with|epic/Observation/bp",
+   "from": "pressure-question",
+   "to": "epic/Observation/bp",
+   "label": "tracked with",
+   "evidence": "pressure-question"
+  },
+  {
+   "id": "pressure-question|I filed this under|heart",
+   "from": "pressure-question",
+   "to": "heart",
+   "label": "I filed this under",
+   "evidence": "pressure-question"
+  },
+  {
+   "id": "knee-pain|I filed this under|musculoskeletal",
+   "from": "knee-pain",
+   "to": "musculoskeletal",
+   "label": "I filed this under",
+   "evidence": "knee-pain"
+  },
+  {
+   "id": "sample-ankle|discussed at|sample-ankle-visit",
+   "from": "sample-ankle",
+   "to": "sample-ankle-visit",
+   "label": "discussed at",
+   "evidence": "sample-ankle-visit"
+  },
+  {
+   "id": "sample-ankle|described in|sample-ankle-recovery",
+   "from": "sample-ankle",
+   "to": "sample-ankle-recovery",
+   "label": "described in",
+   "evidence": "sample-ankle-recovery"
+  }
+ ],
+ "sources": {
+  "epic": {
+   "name": "UW Health",
+   "vendor": "Epic",
+   "issuer": "https://epicproxy.hosp.wisc.edu/FhirProxy/api/FHIR/R4",
+   "mode": "Fixture",
+   "lastSync": "2026-05-21T09:15:00Z"
+  },
+  "athena": {
+   "name": "Campbell Clinic Orthopaedics",
+   "vendor": "athenahealth",
+   "issuer": "https://api.platform.athenahealth.com/1366/brand/1/csg/21/fhir/r4",
+   "mode": "Fixture",
+   "lastSync": "2026-05-21T09:15:00Z"
+  }
+ },
+ "briefs": {},
+ "shares": [],
+ "drafts": [],
+ "places": {
+  "epic": "Madison, WI",
+  "athena": "TN, MS, VA"
+ },
+ "viewer": {
+  "port": 0,
+  "installed": true
+ },
+ "refreshedAt": {
+  "epic": "2026-05-21T09:15:00Z",
+  "athena": "2026-05-21T09:15:00Z"
+ },
+ "missingScans": {
+  "epic": 0,
+  "athena": 0
+ },
+ "recordRequests": [],
+ "canLookUp": false,
+ "agentDrafts": [],
+ "mailFrom": "",
+ "sandbox": false,
+ "workspace": "demo",
+ "workspaces": [
+  "demo",
+  "personal"
+ ],
+ "configured": {
+  "epic": false,
+  "athena": false
+ },
+ "athenaLogin": false,
+ "suggestions": {},
+ "suggesting": false,
+ "gather": null,
+ "shareOnlyHere": true
+}

@@ -1,0 +1,51 @@
+{
+  "name": "throughline",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prestart": "npm run -s build",
+    "start": "node server/server.mjs",
+    "dev": "node server/dev.mjs",
+    "types": "tsc -p web",
+    "build": "tsc -p web && vite build --config web/vite.config.mjs --configLoader native",
+    "key": "node server/key.mjs",
+    "restore": "node server/restore.mjs",
+    "directory": "node server/adapters/hospitals/directory.mjs",
+    "viewer": "node server/adapters/viewer.mjs",
+    "postinstall": "node server/adapters/viewer.mjs || exit 0",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"tests/*.test.mjs\" \"server/**/*.test.mjs\" \"server/**/*.test.ts\" \"shared/**/*.test.mjs\" \"web/src/**/*.test.ts\"",
+    "test:pages": "node --experimental-strip-types --disable-warning=ExperimentalWarning --test \"web/src/**/*.test.ts\""
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "@tanstack/react-router": "1.171.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "better-sqlite3-multiple-ciphers": "13.2.0",
+    "d3": "^7.9.2",
+    "dcmjs": "0.53.6",
+    "dejavu-fonts-ttf": "2.37.3",
+    "nodemailer": "10.6.2",
+    "pdfjs-dist": "6.5.438",
+    "pdfkit": "0.21.0",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "tesseract.js-core": "7.0.0",
+    "three": "0.188.0",
+    "vite": "8.4.4",
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/d3": "7.4.3",
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2"
+  }
+}

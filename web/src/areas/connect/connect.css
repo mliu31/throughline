@@ -1,0 +1,12 @@
+/* The name gives way, never the button's words. */
+.refreshlist .btn { flex: none; white-space: nowrap; }
+/* A portal's name over its health systems, set apart by space. */
+.refreshgroup + .refreshgroup { margin-top: 14px; }
+.refreshgroup h3 { display: flex; gap: 14px; align-items: center; justify-content: space-between; height: 38px; margin: 0; padding: 0 8px; color: var(--muted); font: 600 13px/1.2 var(--sans); }
+.refreshgroup h3 small { margin-right: auto; font-weight: 400; }
+.refreshgroup h3 .btn { flex: none; }
+/* After an import, a narrow window keeps the buttons beside the check. */
+.gatherlist ~ .popupfoot .btn { white-space: nowrap; }
+@media (max-width: 500px) { .gatherlist ~ .popupfoot { gap: 8px; } .gatherlist ~ .popupfoot .btn { padding-inline: 10px; } }
+/* While a hospital search is on its way, the mark waits where the count will come, and is as tall, so the list under it does not move. */
+#healthsystem-count.wait { height: 17.4px; margin: 12px 0; font-size: 12px; }

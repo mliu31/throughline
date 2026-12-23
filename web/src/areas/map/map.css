@@ -1,0 +1,37 @@
+.hm-web.pulling, .hm-web.pulling * { cursor: grabbing; }
+/* The keyboard's place shows as a ring around the circle (styles.css). A press needs no box around the name. */
+.hm-node:focus { outline: none; }
+/* What opens from the picker is as wide as its box. */
+.hm-bar .picker .pickerlist { width: 100%; min-width: 0; max-width: none; }
+/* The details: their kind and button stay in view, and the words between them scroll. Over a short chart they may reach past its end. */
+.hm-stage .hm-peek { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; max-height: max(calc(100% - 24px), 490px); }
+/* A row label starts where the card does, and the edge of its first letter would show beside it. */
+@media (min-width: 761px) { .hm-stage .hm-peek { margin-left: -1px; } }
+.hm-peek .hm-peektop { flex: none; margin: 0; padding: 11px 10px 0 17px; }
+.hm-words { --t: 0px; --b: 0px; flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 7px 17px 12px; mask-image: linear-gradient(transparent, #000 var(--t), #000 calc(100% - var(--b)), transparent); }
+.hm-words.above { --t: 24px; }
+.hm-words.below { --b: 34px; }
+.hm-peekfoot { flex: none; padding: 0 17px 17px; }
+.hm-answers { display: flex; flex-wrap: wrap; gap: 12px; }
+/* A problem the records name is an outline, and one only Jeff named is a dashed one. The patient's own are filled. */
+.hm-stage svg .main.found { color: #285a47; }
+.hm-stage svg .main.found .dot { fill: var(--paper); stroke: #285a47; stroke-width: 1.8; }
+.hm-key .found i { width: 13px; height: 13px; background: var(--paper); border: 1.8px solid #285a47; }
+.hm-stage svg .main.guess .dot { stroke-dasharray: 4 3.5; }
+.hm-key .guess i { border-style: dashed; }
+.hm-dot.same .dot { fill: var(--tone); }
+/* The box to type in stays at the top of the list and the way to add one at the bottom. The names between them scroll. */
+.hm-bar .pickerlist { display: flex; flex-direction: column; overflow: hidden; padding: 8px; }
+.hm-bar .pickerlist > div { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 14px; mask-image: linear-gradient(#000 calc(100% - 18px), transparent); }
+.hm-bar .pickerlist > input { width: 100%; outline-offset: -1px; height: auto; margin: 0 0 6px; padding: 7px 9px; font-size: 14px; }
+.hm-bar .pickerlist > div:empty { display: none; }
+.hm-bar .pickerlist > button { flex: none; align-self: flex-start; margin-top: 0; }
+.hm-bar .pickerlist h3 { margin: 10px 5px 3px; font: 500 12px var(--sans); color: var(--muted); }
+.hm-found { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+.hm-check.hm-found h2 { margin: 0; }
+.hm-found > span { display: flex; gap: 8px; }
+.hm-found .btn { background: var(--paper); }
+@media (max-width: 760px) {
+  .hm-bar .pickerlist > input { font-size: 16px; }
+  .hm-stage .hm-peek { max-height: 62vh; }
+}

@@ -1,0 +1,273 @@
+{
+ "patient": "My workspace",
+ "demo": false,
+ "nodes": [
+  {
+   "id": "heart",
+   "kind": "system",
+   "title": "Heart & circulation",
+   "text": "Cardiology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "musculoskeletal",
+   "kind": "system",
+   "title": "Bones, joints & muscles",
+   "text": "Orthopedics, sports medicine, and rheumatology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "nervous",
+   "kind": "system",
+   "title": "Brain & nerves",
+   "text": "Neurology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "lungs",
+   "kind": "system",
+   "title": "Lungs & breathing",
+   "text": "Pulmonology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "digestive",
+   "kind": "system",
+   "title": "Digestion & liver",
+   "text": "Gastroenterology and hepatology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "renal",
+   "kind": "system",
+   "title": "Kidneys & urinary tract",
+   "text": "Nephrology and urology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "endocrine",
+   "kind": "system",
+   "title": "Hormones & metabolism",
+   "text": "Endocrinology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "immune",
+   "kind": "system",
+   "title": "Allergies & immunity",
+   "text": "Allergy and immunology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "blood",
+   "kind": "system",
+   "title": "Blood & clotting",
+   "text": "Hematology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "skin",
+   "kind": "system",
+   "title": "Skin, hair & nails",
+   "text": "Dermatology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "eyes",
+   "kind": "system",
+   "title": "Eyes & vision",
+   "text": "Ophthalmology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "ent",
+   "kind": "system",
+   "title": "Ears, nose & throat",
+   "text": "Otolaryngology and audiology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "oral",
+   "kind": "system",
+   "title": "Mouth & teeth",
+   "text": "Dentistry and oral medicine",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "reproductive",
+   "kind": "system",
+   "title": "Reproductive & sexual health",
+   "text": "Obstetrics, gynecology, and urology",
+   "group": "Body systems",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "mental",
+   "kind": "system",
+   "title": "Mental health",
+   "text": "Psychiatry and psychology",
+   "group": "Care areas",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "sleep",
+   "kind": "system",
+   "title": "Sleep",
+   "text": "Sleep medicine",
+   "group": "Care areas",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "infection",
+   "kind": "system",
+   "title": "Infections",
+   "text": "Infectious disease",
+   "group": "Care areas",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "cancer",
+   "kind": "system",
+   "title": "Cancer care",
+   "text": "Oncology",
+   "group": "Care areas",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "id#1",
+   "kind": "visit",
+   "title": "Clinic",
+   "text": "",
+   "date": "2026-01-05",
+   "author": "My workspace",
+   "source": "journal",
+   "completed": true,
+   "specialty": "",
+   "mode": "",
+   "clinicians": [],
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "id#2",
+   "kind": "visit",
+   "title": "Office Visit",
+   "text": "",
+   "date": "2026-02-05",
+   "author": "My workspace",
+   "source": "journal",
+   "completed": true,
+   "specialty": "",
+   "mode": "",
+   "clinicians": [],
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "id#3",
+   "kind": "note",
+   "title": "A thought",
+   "text": "Slept badly",
+   "date": "2026-02-06",
+   "author": "My workspace",
+   "source": "journal",
+   "hasRaw": false,
+   "searches": []
+  },
+  {
+   "id": "id#4",
+   "kind": "problem",
+   "title": "Knee problem",
+   "text": "Knee problem",
+   "date": "2026-01-05",
+   "author": "My workspace",
+   "source": "journal",
+   "hasRaw": false,
+   "searches": []
+  }
+ ],
+ "edges": [
+  {
+   "id": "id#4|discussed at|id#1",
+   "from": "id#4",
+   "to": "id#1",
+   "label": "discussed at",
+   "evidence": "id#1",
+   "enteredBy": "My workspace",
+   "annotation": "Tagged on this visit"
+  }
+ ],
+ "sources": {},
+ "briefs": {},
+ "shares": [],
+ "drafts": [],
+ "visitStories": {
+  "id#1": {
+   "complaint": "My knee hurts"
+  },
+  "id#2": {
+   "complaint": "I feel tired"
+  }
+ },
+ "notProblems": {
+  "id#1": []
+ },
+ "places": {},
+ "onRecord": {
+  "name": "",
+  "birthDate": ""
+ },
+ "viewer": {
+  "port": 0,
+  "installed": true
+ },
+ "refreshedAt": {},
+ "missingScans": {},
+ "recordRequests": [],
+ "canLookUp": false,
+ "agentDrafts": [],
+ "mailFrom": "",
+ "sandbox": false,
+ "workspace": "personal",
+ "workspaces": [
+  "demo",
+  "personal"
+ ],
+ "configured": {},
+ "athenaLogin": false,
+ "suggestions": {},
+ "suggesting": false,
+ "gather": null,
+ "shareOnlyHere": true
+}
