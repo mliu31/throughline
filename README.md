@@ -2,6 +2,16 @@
 
 Your medical history, on your own computer. Throughline pulls your records from every health system you use, plus scans and paper records, and keeps them in one encrypted file that only you can open. It is free and non-commercial.
 
+![Overview: a year of care as a calendar, with what it was made of above it](docs/screenshots/overview.png)
+
+| By Problem | By Date |
+| --- | --- |
+| ![My Health, By Problem: every problem in the records as a map](docs/screenshots/by-problem.png) | ![My Health, By Date: one row for each problem, then every entry](docs/screenshots/by-date.png) |
+| **By Specialty** | **Records** |
+| ![My Health, By Specialty: every kind of care on one line of time](docs/screenshots/by-specialty.png) | ![Records: what each health system sent](docs/screenshots/records.png) |
+
+The pictures show the made-up test patient that Epic and athenahealth publish for developers, not a real person.
+
 ## Install and run
 
 You need [Node.js](https://nodejs.org) 22.13 or later. Run these in PowerShell, from the project folder. On a Mac or Linux, write `npm` instead of `npm.cmd`. Only Windows has been tested so far. Linux also needs `secret-tool`, which keeps the recovery key.
