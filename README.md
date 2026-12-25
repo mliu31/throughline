@@ -4,11 +4,11 @@ Your medical history, on your own computer. Throughline pulls your records from 
 
 ![Overview: a year of care as a calendar, with what it was made of above it](docs/screenshots/overview.png)
 
-| By Problem | By Date |
+| My Health | Whole Story |
 | :--- | :--- |
-| ![My Health, By Problem: every problem in the records as a map](docs/screenshots/by-problem.png) | ![My Health, By Date: one row for each problem, then every entry](docs/screenshots/by-date.png) |
-| **By Specialty** | **Records** |
-| ![My Health, By Specialty: every kind of care on one line of time](docs/screenshots/by-specialty.png) | ![Records: what each health system sent](docs/screenshots/records.png) |
+| ![My Health: every kind of care as a row of time, with the one picked beside it](docs/screenshots/my-health.png) | ![Whole Story: everything about one kind of care, the newest first](docs/screenshots/whole-story.png) |
+| **Problem Suggestions** | **Records** |
+| ![Problem Suggestions: the problems the app suggests for each visit, to take or remove](docs/screenshots/problem-suggestions.png) | ![Records: what each health system sent](docs/screenshots/records.png) |
 
 The pictures show the made-up test patient that Epic and athenahealth publish for developers, not a real person.
 

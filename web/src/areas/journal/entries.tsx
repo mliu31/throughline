@@ -10,9 +10,9 @@ import { openPopup, Popup } from "../../ui/popup.tsx";
 import { problemChoices, visitChoices } from "./choices.ts";
 import { saved } from "./saved.ts";
 
-// The map is next seen at the problem just added, or the one just written about.
-function pointMapAt(id: string) {
-  if (router.state.location.pathname === "/map") void setSearch("/map", { problem: [id], all: undefined }); else lastSearch["/map"] = { problem: [id] };
+// My Health is next seen with the problem just added, or the one just written about, picked.
+function pointAt(id: string) {
+  if (router.state.location.pathname === "/health") void setSearch("/health", { pick: id }); else lastSearch["/health"] = { pick: id };
 }
 function ProblemField() {
   const choices = problemChoices(useDb().nodes), on = selectedProblem();
@@ -26,7 +26,7 @@ export function Entry({ kind: first = "note" }: { kind?: "note" | "problem" }) {
     <Form name="entry" submit="Save Entry" onSubmit={async (values) => {
       const { title, text, date } = values, added = await api("entries", kind === "problem" ? { kind, title, text, date } : values);
       // Before the page is drawn again, so its link to the map leads there.
-      if (kind === "problem") pointMapAt(added.id); else if (nodeOf(values.problem)?.kind === "problem") pointMapAt(values.problem!);
+      if (kind === "problem") pointAt(added.id); else if (nodeOf(values.problem)?.kind === "problem") pointAt(values.problem!);
       await saved();
     }}>
       <Field label="Entry type"><Select name="kind" value={kind} onChange={setKind} choices={[{ id: "note", title: "Personal note" }, { id: "problem", title: "New problem in my words" }]} /></Field>

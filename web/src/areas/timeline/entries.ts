@@ -1,5 +1,5 @@
 // The entries of the Timeline. They are the events the map and the reports read (schema.mjs), each with the visits and records behind it.
-import { inDates, recordSourceOrder, sourceVisits, visitEntries } from "../../../../shared/history.js";
+import { recordSourceOrder, sourceVisits, visitEntries } from "../../../../shared/history.js";
 import type { EventKind, Events, HealthEvent, RecordNode, Source, State } from "../../lib/types.ts";
 import { charted } from "../map/records.ts";
 
@@ -29,7 +29,8 @@ export interface Entry { id: string; kind: EventKind; event: HealthEvent | null;
 // Something a hospital took back as a mistake never belonged to a visit. The Records page still has it.
 export const mistake = (n: RecordNode) => n.facts?.some(([name, values]) => name === "Status" && values.some((value) => /entered.in.error/i.test(value)));
 // A file saved more than once is one record here, as in the events. `copies` has the others, so what is done to one is done to all.
-export interface Listed { entries: Entry[]; loose: RecordNode[]; copies: Map<string, string[]> }
+// `other`: what happened and is not listed, each made as a listed one is, so a page that shows it can open it the same way.
+export interface Listed { entries: Entry[]; other: Entry[]; loose: RecordNode[]; copies: Map<string, string[]> }
 // Always listed, whatever they are about. An explanation is listed when a problem's chart has it, or it waits for an answer about one.
 const always = new Set<EventKind>(["visit", "note", "injury", "scan", "treatment"]);
 export function listed(held: Held, nodes: RecordNode[], built: Events | null): Listed {
@@ -41,22 +42,22 @@ export function listed(held: Held, nodes: RecordNode[], built: Events | null): L
   const named = new Set((built?.problems || []).flatMap((p) => [...charted(built!, p.id).map((e) => e.id), ...p.found ? [] : built!.charts[p.id]?.suggested || []]));
   // One with no date yet, that the map is asking about, waits there for its answer.
   const waiting = new Set((built?.asks || []).filter((a) => a.kind === "date").map((a) => a.evidence)), seen = new Set<string>();
-  const entries = events.filter((e) => (e.start || !e.evidence.some((x) => waiting.has(x.id))) && (always.has(e.kind) || named.has(e.id) || saved.get(e.id)!.length > 0)).map((event): Entry => {
+  const lists = (e: HealthEvent) => (e.start || !e.evidence.some((x) => waiting.has(x.id))) && (always.has(e.kind) || named.has(e.id) || saved.get(e.id)!.length > 0);
+  const made = (event: HealthEvent): Entry => {
     const visits = saved.get(event.id) || [], own = event.records.flatMap((id) => nodesOf.get(id) || []).map((id) => byId.get(id)).filter((n): n is RecordNode => !!n && !["visit", "problem", "system"].includes(n.kind));
     for (const { visit } of visits) seen.add(visit.id);
     return { id: visits[0]?.visit.id || event.id, kind: event.kind, event, visits, records: inOrder([...visits.flatMap((one) => one.records), ...own]).map((n) => n.placedByPatient && visits.some(({ visit }) => visit.paper === n.id) /* it was read from this, so nobody put it there */ ? { ...n, placedByPatient: false } : n), start: event.start, end: event.end };
-  });
+  };
+  const entries = events.filter(lists).map(made), other = events.filter((e) => e.start && !lists(e)).map(made);
   const alone = held.visits.filter(({ visit }) => !seen.has(visit.id)).map((one): Entry => ({ id: one.visit.id, kind: "visit", event: null, visits: [one], records: inOrder(one.records), start: one.visit.recordsFrom || visitDay(one.visit), end: visitDay(one.visit) }));
   // A note with no date is nothing on a chart, and is still the patient's to find here.
   const told = new Set(events.flatMap((e) => e.records.flatMap((id) => nodesOf.get(id) || [])));
   const notes = nodes.filter((n) => n.kind === "note" && n.source === "journal" && n.title !== "Linked records" && !told.has(n.id)).map((n): Entry => ({ id: n.id, kind: "note", event: null, visits: [], records: [n], start: (n.date || "").slice(0, 10), end: (n.date || "").slice(0, 10) }));
   const shown = new Set(entries.flatMap((entry) => entry.records.flatMap((n) => [n.id, ...copies.get(n.id) || []])));
-  return { copies, entries: oldestFirst([...entries, ...alone, ...notes], (entry) => entry.start), loose: oldestFirst(eachOnce(held.others.filter((n) => n.source !== "journal" && !shown.has(n.id) && !mistake(n))), (n) => n.date || "") };
+  return { copies, other, entries: oldestFirst([...entries, ...alone, ...notes], (entry) => entry.start), loose: oldestFirst(eachOnce(held.others.filter((n) => n.source !== "journal" && !shown.has(n.id) && !mistake(n))), (n) => n.date || "") };
 }
 // January to December, and what has no date at the end.
 export const oldestFirst = <T>(items: T[], day: (item: T) => string): T[] => [...items].sort((a, b) => Number(!day(a)) - Number(!day(b)) || (day(a) < day(b) ? -1 : day(a) > day(b) ? 1 : 0));
-// Something that ran over a stretch of time is in every year it touched.
-export const within = ({ entries, loose, copies }: Listed, range: string[] | null): Listed => !range ? { entries, loose, copies } : { copies, entries: entries.filter((entry) => inDates(range, entry.start, entry.end)), loose: loose.filter((n) => inDates(range, n.date)) };
 // Other pages know an entry by its visit, its event or one of its records. A placement can name it by its evidence.
 export const entryOf = (entries: Entry[], id: string): Entry | undefined => entries.find(({ id: own, event, visits }) => own === id || event?.id === id || visits.some(({ visit }) => visit.id === id) || id.startsWith("event:") && event?.evidence.some((x) => "event:" + x.id === id))
   ?? entries.find((entry) => entry.kind === "note" && entry.records.some((n) => n.id === id));

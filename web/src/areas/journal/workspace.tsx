@@ -2,7 +2,7 @@ import { api } from "../../lib/api.ts";
 import { changed, reload, state, useDb } from "../../lib/store.ts";
 import { shown, workspaceNames } from "../../lib/text.ts";
 import type { WorkspaceId } from "../../lib/types.ts";
-import { go, lastSearch, searched } from "../../nav.ts";
+import { go, lastSearch } from "../../nav.ts";
 import { Field, Form, Input } from "../../ui/form.tsx";
 import { closePopup, note, Popup } from "../../ui/popup.tsx";
 import { Ways } from "../connect/AddData.tsx";
@@ -15,10 +15,9 @@ async function switchTo(open: WorkspaceId) {
   state.events = null;
   changed();
   // Every page starts fresh, so no filter names a record of another workspace. The last line draws the links to them again.
-  const first = open === "personal" ? "/records" : "/map";
+  const first = open === "personal" ? "/records" : "/health";
   await go(first, {});
   for (const page of Object.keys(lastSearch) as (keyof typeof lastSearch)[]) if (page !== first) delete lastSearch[page];
-  for (const words of Object.values(searched)) words.set("");
   changed();
 }
 export function Workspace() {

@@ -1,5 +1,6 @@
-// A safe stand-in for the Health Map. Paste the whole file into the browser's JavaScript tool with the real app open.
-// Nothing is saved: every write is answered here. Then pick a state, and the map draws it:
+// A safe stand-in for My Health. Paste the whole file into the browser's JavaScript tool with the real app open.
+// Nothing is saved: every write is answered here. Then pick a state, and the page draws it from made-up events (what the
+// Problem Suggestions page lists still comes from the open workspace's own visits):
 //   scene("real") your own records, with writes blocked     scene("none") no problem yet       scene("one") one problem, one thing on it
 //   scene("bare") a problem with nothing on it yet          scene("six") six problems that share explanations
 //   scene("many") two of your own and 19 found in the records. Yes and No under a found one work, and last until the next scene
@@ -68,7 +69,7 @@
   window.scene = async (name) => {
     const { loadEvents, state, changed } = await part("lib/store.ts"), { go } = await part("nav.ts"), wait = (ms) => new Promise((done) => setTimeout(done, ms));
     saved = state.db.nodes.filter((node) => node.kind === "document" || node.kind === "condition").slice(0, 2).map(({ id }) => id); taken.clear(); gone.clear();
-    now = name; answer?.(); answer = null; state.events = null; changed(); await go("/map", {}); void loadEvents(); await wait(1200); return document.querySelector("#root").innerText.slice(0, 300);
+    now = name; answer?.(); answer = null; state.events = null; changed(); await go("/health", {}); void loadEvents(); await wait(1200); return document.querySelector("#root").innerText.slice(0, 300);
   };
   return "Ready. scene('many'), scene('six'), scene('none') …";
 })();

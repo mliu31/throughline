@@ -23,7 +23,7 @@ TypeScript, React, Vite, TanStack Router, React Aria and D3. The Node server in 
 - **Reading.** `useDb()` and `useEvents()` in components, `db()` in handlers. After a save, call `reload()`. Never keep a second copy of the records.
 - **Saving.** `api("entries", body)`. Throw, and the open popup (or the message at the bottom) says what went wrong. `<Form>` and `<Button>` already catch.
 - **Popups.** `openPopup("record", { id })`, with `{ back: true }` for an arrow back. Each is made of `<Popup title>`. One popup at a time. A popup that must clean up uses `useOnClose`.
-- **Pages.** What a page is filtered by lives in its address: `setSearch("/timeline", { kind })`. `go`, `showVisit` and `showRecords` move around.
+- **Pages.** What a page is filtered by lives in its address: `setSearch("/health", { pick })`. `go`, `showVisit` and `showRecords` move around.
 - **Components over copies.** One idea has one component. If `ui/` has it, use it.
 - **Logic apart from drawing.** Anything with a rule in it goes in a plain `.ts` file with relative imports that end in `.ts`, and has a test beside it.
 - An area's own styles go in its folder. `styles.css` is for what more than one area uses.

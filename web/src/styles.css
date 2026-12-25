@@ -406,19 +406,6 @@ details[open] > .disclosure > svg { transform: rotate(90deg); }
 }
 .reading > * { max-width: 1060px; }
 .pageactions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
-/* Under the title of a tab with views: which view, then what can be done in it. More buttons can join the row. */
-.pageheading:has(+ .pagebar) { margin-bottom: 14px; }
-.pagebar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 22px; }
-.pagebar > .pageactions { flex: 1; align-items: center; gap: 10px; }
-.pagebar .atright { margin-left: auto; }
-.pagebar .btn { white-space: nowrap; }
-.viewswitch { display: inline-flex; padding: 3px; border-radius: 9px; background: var(--fill); }
-.viewswitch a { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 14px; border-radius: 7px; color: var(--muted); font-weight: 600; text-decoration: none; }
-.viewswitch a { white-space: nowrap; }
-/* Three names fit a phone without their icons. */
-@media (max-width: 479px) { .viewswitch a { padding: 0 11px; } .viewswitch a svg { display: none; } }
-.viewswitch a:hover { background: var(--hover); color: var(--ink); }
-.viewswitch a.on { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); }
 .recordactions { display: grid; gap: 5px; justify-items: end; }
 .recordactions small { color: var(--muted); }
 /* Keep the title level with the buttons, not with the date above them. */
@@ -476,18 +463,6 @@ details[open] > .disclosure > svg { transform: rotate(90deg); }
 }
 .records-source-head h2 { overflow-wrap: anywhere; }
 .records-source-head p { color: var(--muted); font-size: 12px; margin-top: 4px; }
-#results > .sourcevisits:first-child { border-top: 1px solid var(--line); }
-h3.timeline-group {
-  padding: 9px 20px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
-  background: var(--soft);
-  border-block: 1px solid var(--line);
-}
-.timeline-entry { display: block; width: 100%; padding: 13px 20px; text-align: left; }
-.timeline-entry:hover { background: var(--hover); }
-.timeline-entry .visitmeta { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .apicall {
   display: grid;
   grid-template-columns: 208px minmax(0, 1fr);
@@ -559,79 +534,31 @@ button.filecard:hover { transform: translateY(-1px); border-color: var(--edge); 
   font-weight: 600;
   white-space: nowrap;
 }
-.sourcevisit + .sourcevisit, .unlinked-records { border-top: 1px solid var(--line); }
-.sourcevisit > summary, .unlinked-records > summary {
+ .unlinked-records { border-top: 1px solid var(--line); }
+ .unlinked-records > summary {
   display: block;
   list-style: none;
   cursor: pointer;
   padding: 13px 20px;
 }
-.sourcevisit > summary::-webkit-details-marker, .unlinked-records > summary::-webkit-details-marker { display: none; }
-.sourcevisit > summary:focus-visible, .unlinked-records > summary:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
-.sourcevisit:not([open]) > summary:hover, .unlinked-records:not([open]) > summary:hover { background: var(--hover); }
-.sourcevisit[open] > summary, .unlinked-records[open] > summary { background: var(--tint); }
-.sourcevisit[open] > summary:hover, .unlinked-records[open] > summary:hover { background: var(--hover); }
-.sourcevisit[open] > summary :is(.visitmeta, .visit-count, .visitstatus, .visitdate.missing) {
-  color: var(--record-active-meta);
-}
+ .unlinked-records > summary::-webkit-details-marker { display: none; }
+ .unlinked-records > summary:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+ .unlinked-records:not([open]) > summary:hover { background: var(--hover); }
+ .unlinked-records[open] > summary { background: var(--tint); }
+ .unlinked-records[open] > summary:hover { background: var(--hover); }
 .unlinked-records > summary { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .unlinked-records > summary small { color: var(--muted); font-weight: 500; }
 .unlinked-records[open] > summary small { color: var(--record-active-meta); }
 .unlinked-records > summary .visit-chevron { margin-left: auto; }
-.visit-row {
-  display: grid;
-  grid-template-columns: 98px minmax(0, 1fr) minmax(22px, auto) 16px;
-  align-items: start;
-  gap: 10px;
-}
-.visit-count {
-  justify-self: end;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-  padding-top: 2px;
-  white-space: nowrap;
-}
 .visit-chevron { color: var(--green); display: inline-flex; align-items: center; min-height: 20px; }
 details[open] > summary .visit-chevron { transform: rotate(90deg); }
-.visit-copy { min-width: 0; overflow-wrap: anywhere; }
-.visittitle {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 9px;
-  align-items: baseline;
-}
-.visitdate {
-  color: var(--green);
-  font-size: 13px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.visitdate.missing, .visitstatus {
-  color: var(--muted);
-  font-size: 12px;
-}
-.visitdate.missing { font-weight: 400; }
-.visitstatus { text-transform: capitalize; }
-.visitmeta, .visitreason {
-  display: block;
-  margin-top: 2px;
-}
-.visitmeta {
-  color: var(--muted);
-  font-size: 12px;
-}
-.visitreason { font-size: 13px; }
 .visitdetails { padding: 4px 20px 8px; }
 @media (min-width: 701px) {
   /* Line records up under the visit title. Section labels sit in the date column. */
-  .sourcevisit > .visitdetails { padding-left: 128px; }
+  
   .visit-part { display: grid; grid-template-columns: 98px minmax(0, 1fr); gap: 10px; margin-left: -108px; }
 }
 /* The open visit states these itself. */
-.sourcevisit[open]:has([data-visit-summary]) > summary :is(.visitreason, .tag) { display: none; }
-.sourcevisit .visittitle .tag { font-weight: 600; }
 .visit-part { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .visit-part h4 { margin: 0 0 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
 .visit-part.main h4 { color: var(--ink); font-weight: 650; }
@@ -657,7 +584,6 @@ details[open] > summary .visit-chevron { transform: rotate(90deg); }
 .tagmenu .vf-picklist:not(:empty) { margin-top: 6px; }
 /* On a phone the press area is taller than the tag, and the rows sit far enough apart to keep the areas separate. */
 @media (max-width: 700px) {
-  .visittitle:has(.suggestions) { row-gap: 10px; }
   .suggestion button, .emptytag { position: relative; }
   .suggestion button::after, .emptytag::after { content: ""; position: absolute; inset: -5px 0; }
   .suggestion button + button { width: 31px; }
@@ -737,32 +663,7 @@ form .scanpick { display: flex; gap: 10px; align-items: flex-start; margin: 0; f
   color: var(--green);
   margin-top: 2px;
 }
-.timelinefilters {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr) minmax(0, 1.1fr);
-  gap: 12px;
-}
-@media (min-width: 1101px) {
-  .timelinefilters:has(> .timeline-days:not([hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (max-width: 1100px) {
-  .timelinefilters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .timelinefilters label { grid-column: span 2; }
-}
 /* The two days sit beside Dates, as two more filters. */
-.timeline-days { display: contents; }
-.timeline-days[hidden] { display: none; }
-.timeline-days input { font-variant-numeric: tabular-nums; }
-.timeline-days ::-webkit-calendar-picker-indicator { opacity: 0.55; }
-.timelinefilters select { min-width: 0; }
-.timelinefilters label {
-  min-width: 0;
-  font-size: 12px;
-  font-weight: 600;
-}
-.timelinefilters input[type="search"] {
-  width: 100%;
-}
 .recordrow {
   display: flex;
   width: 100%;
@@ -1042,31 +943,28 @@ pre {
   .pageactions { flex-wrap: nowrap; gap: 6px; }
   .pageactions .btn { padding-inline: 10px; }
   .recordactions { justify-items: start; }
-  .timelinefilters {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .timelinefilters label { grid-column: 1 / -1; }
-  .timeline-days label { grid-column: span 1; }
+  
+  
+  
 }
 @media (max-width: 760px) {
   .apicall { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
   .filecards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .timeline-entry, h3.timeline-group { padding-inline: 14px; }
-  .records-source-head, .sourcevisit > summary, .unlinked-records > summary, .visitdetails { padding-inline: 14px; }
-  .visit-row { grid-template-columns: minmax(0, 1fr) minmax(20px, auto) 16px; gap: 3px 6px; }
-  .visit-copy { grid-row: 2; grid-column: 1 / -1; }
-  .visitdate:empty { display: none; }
-  .visitdate:empty + .visit-copy { grid-row: 1; grid-column: 1 / -1; }
-  .visitdate:empty + .visit-copy .visittitle { padding-right: 96px; }
-  .visit-count { grid-row: 1; grid-column: 2; }
+  
+  .records-source-head, .unlinked-records > summary, .visitdetails { padding-inline: 14px; }
+  
+  
+  
+  
+  
+  
   .visit-chevron { grid-row: 1; grid-column: 3; }
 }
 .picker {
   position: relative;
 }
-.pickerlist small { font-size: 12px; color: var(--muted); }
 .dragging { cursor: grabbing; }
 .picker summary {
   display: grid;
@@ -1089,37 +987,7 @@ pre {
 }
 .picker summary svg { grid-column: 2; grid-row: 1 / 3; margin-left: 10px; margin-right: 1px; color: #6f7a6d; }
 .picker[open] summary svg { transform: rotate(180deg); }
-.pickerlist {
-  background: var(--paper);
-  color: var(--ink);
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  max-height: min(47vh, 365px);
-  overflow-y: auto;
-}
-.picker .pickerlist {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 4px);
-  width: max-content;
-  max-width: min(300px, 84vw);
-  min-width: 100%;
-  z-index: 4;
-  box-shadow: 0 6px 22px #16332926;
-}
-.pickerlist label {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-}
-.pickerlist label { cursor: pointer; margin: 0; padding: 8px 5px; font-size: 14px; }
-.pickerlist label:hover { background: var(--hover); }
-.pickerlist input { flex: none; width: 17px; height: 17px; margin: 0; }
 /* A name that wraps keeps its box beside its first line. */
-.pickerlist label { align-items: flex-start; }
-.pickerlist label input { margin-top: 2px; }
-.pickerlist > button { margin-top: 5px; }
 .requests { margin-bottom: 26px; }
 .requests ul { list-style: none; margin: 0; padding: 0; }
 .recordrequest { padding: 16px 0; border-top: 1px solid var(--line); }
@@ -1628,54 +1496,11 @@ html:has(.backdrop) { background: color-mix(in srgb, #152b23 50.2%, var(--bg)); 
 .k-scan { --tone: #739ab0; --wash: #deebf1; }
 .k-treatment { --tone: #488165; --wash: #e3eedf; }
 .hm-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-panel); }
-.hm-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 13px 16px; }
-.hm-bar .picker { width: 285px; }
-.hm-bar .picker summary { padding: 7px 11px; }
-.hm-bar .picker summary:hover { background: var(--hover); }
-.hm-bar .picker summary span { color: var(--muted); }
-.hm-resolve { margin-left: auto; }
-.hm-stage { position: relative; min-height: 120px; }
-.hm-wait { display: flex; align-items: center; justify-content: space-evenly; min-height: 420px; }
-.hm-wait i { width: 52px; height: 52px; border-radius: 50%; background: var(--fill); }
-.hm-wait i:nth-child(2) { width: 34px; height: 34px; margin-top: 110px; }
 .hm-empty { display: grid; gap: 16px; justify-items: center; align-content: center; min-height: 320px; padding: 24px; text-align: center; }
 .hm-empty h2 { margin: 0; }
-.hm-web svg { display: block; }
-.hm-tie { fill: none; stroke: #b9c3bc; stroke-width: 1.4; }
-.hm-tie.lit { stroke: #48836d; stroke-width: 2; }
-.hm-node, .hm-dot { cursor: pointer; color: color-mix(in srgb, var(--tone) 60%, #18271e); }
-.hm-stage svg .dot { fill: var(--wash); stroke: color-mix(in srgb, var(--tone) 60%, var(--paper)); stroke-width: 1.3; }
-.hm-stage svg .ring { fill: none; stroke: transparent; stroke-width: 1.6; }
-.hm-node:hover .ring { stroke: #c3cec5; }
-.hm-node.on .ring { stroke: #5f8f76; }
-.hm-stage svg g:focus-visible { outline: none; }
-.hm-node:focus-visible .ring { stroke: var(--green); stroke-width: 2; }
-.hm-stage svg .main { color: #f7f6e5; }
-.hm-stage svg .main .dot { fill: #285a47; stroke: #214837; }
-.hm-dot:hover .dot { fill: var(--tone); }
-.hm-stage svg .dim { opacity: .3; }
-.hm-tie.dim { opacity: .35; }
-.hm-node text { text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round; }
-.hm-node .t { font: 600 13px var(--sans); fill: #35483e; }
-.hm-node .c { font: 500 12px var(--sans); fill: var(--muted); }
-.hm-node.main .t { font: 600 15px var(--sans); }
-.hm-key { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 4px 18px 15px; font-size: 12px; color: var(--muted); }
-.hm-key span { display: inline-flex; align-items: center; gap: 7px; }
-.hm-key i { width: 10px; height: 10px; border-radius: 50%; background: var(--wash); border: 1.3px solid var(--tone); }
 /* One problem: the years across, and what each thing is down the side. */
 /* What was clicked. */
-.hm-peek { position: absolute; top: 12px; right: 16px; z-index: 3; width: 318px; max-height: calc(100% - 24px); overflow-y: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding: 15px 17px 17px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-panel); box-shadow: 0 8px 30px rgb(20 50 40 / .16); }
-.hm-peek.left { right: auto; left: 16px; }
-.hm-peek.low { top: auto; bottom: 12px; }
-.hm-peek h2 { margin: 0; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
-.hm-peek h2:focus-visible { outline: none; }
-.hm-peek p { margin: 0; line-height: 1.5; }
-.hm-peektop { display: flex; align-items: center; justify-content: space-between; margin: -4px -7px -5px 0; }
-.hm-kind { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: var(--radius-inner); background: var(--wash); color: color-mix(in srgb, var(--tone) 60%, #18271e); font-size: 12px; font-weight: 650; }
-.hm-facts { color: var(--muted); font-size: 13px; }
 .btn[hidden] { display: none; }
-.hm-said { white-space: pre-line; overflow-wrap: anywhere; }
-.hm-said small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 1px; }
 .hm-went { display: grid; gap: 5px; justify-items: start; }
 .hm-went small { color: var(--muted); font-size: 12px; }
 .hm-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--fill); }
@@ -1685,6 +1510,11 @@ html:has(.backdrop) { background: color-mix(in srgb, #152b23 50.2%, var(--bg)); 
 /* What the records leave open. */
 .hm-check { display: grid; gap: 8px; margin-top: 18px; padding: 17px 18px; border-radius: var(--radius-panel); background: #fbf5e3; }
 .hm-check h2 { margin: 0 0 4px; font-size: 21px; }
+/* The one question about a problem the records name. */
+.hm-found { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; }
+.hm-check.hm-found h2 { margin: 0; }
+.hm-found > span { display: flex; gap: 8px; }
+.hm-found .btn { background: var(--paper); }
 .hm-ask { display: flex; align-items: center; justify-content: space-between; gap: 10px 24px; }
 .hm-ask p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .hm-ask > span { display: flex; flex-wrap: wrap; flex: none; gap: 8px; }
@@ -1711,9 +1541,6 @@ html:has(.backdrop) { background: color-mix(in srgb, #152b23 50.2%, var(--bg)); 
   .hm-ask + .hm-ask { margin-top: 8px; }
 }
 @media (max-width: 760px) {
-  .hm-bar .picker { width: 100%; }
-  .hm-resolve { margin-left: 0; }
-  .hm-peek, .hm-peek.left, .hm-peek.low { position: fixed; inset: auto 12px 12px; width: auto; max-height: 62vh; box-shadow: 0 10px 40px rgb(20 50 40 / .35); z-index: 6; }
   .hm-left ul { columns: 1; }
 }
 

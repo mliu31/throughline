@@ -4,7 +4,7 @@ import { eventName, peopleOf, placesOf } from "../map/words.ts";
 
 // How an appointment happened. Only what the records say: most paper records don't, and those are left unsorted, never called something.
 export type CareKind = "In Person" | "Phone or Video";
-// `open` is the entry it is on in My Health, By Date.
+// `open` is the entry it is on in My Health, under Problem Suggestions.
 export interface Appointment { id: string; open: string; day: string; name: string; who: string[]; where: string[]; kind: CareKind | "" }
 
 const day = /^\d{4}-\d\d-\d\d$/;

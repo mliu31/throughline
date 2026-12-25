@@ -220,12 +220,6 @@ html:has(.cal.settling) { overflow-y: hidden; }
    So one day alone is only a border, with no box to round a pixel wider. Days that touch are one filled block. */
 .cal-strip-track i { position: absolute; top: 0; width: 0; height: 100%; border-left: 2px solid var(--green); border-radius: 2px; pointer-events: none; }
 .cal-strip-track i.many { background: var(--green); }
-/* Where a year starts is a line in the color of its number, and it drops down to the number, as on a ruler. */
-/* The band is one piece and holds only days. Where a year starts there is a line under it, in the number's color, beside the number:
-   it goes as far below the digits as it starts above them. A year with no number, on a phone, has a short one, as the small marks on a ruler. */
-.cal-strip-track i.cut { width: 0; border: 0; border-radius: 0; background: none; }
-.cal-strip-track i.cut::after { content: ""; position: absolute; top: calc(100% + 6px); left: 0; width: 0; height: 4px; border-left: 1.5px solid var(--muted); }
-.cal-strip-track i.cut.named::after { height: 24px; }
 .cal-strip-days { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .cal-strip-win { position: absolute; top: -4px; bottom: -4px; border: 1.5px solid var(--green); border-radius: 7px; background: color-mix(in srgb, var(--green) 9%, transparent); cursor: grab; transition: left .15s ease-out; }
 .cal-strip-win:focus { outline: none; }
@@ -233,14 +227,18 @@ html:has(.cal.settling) { overflow-y: hidden; }
 .cal-strip.moving, .cal-strip.moving .cal-strip-hit, .cal-strip.moving .cal-strip-win { cursor: grabbing; }
 .cal-strip.moving .cal-strip-win { transition: none; }
 .cal-strip-track b { position: absolute; z-index: 2; bottom: calc(100% + 9px); transform: translateX(-50%); padding: 3px 8px; border-radius: var(--radius-inner); background: var(--ink); color: var(--paper); font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap; pointer-events: none; }
-.cal-strip-years { position: relative; height: 20px; margin-top: -1px; }
-.cal-strip-years span.first { padding-left: 1px; }
-/* A year's number is pressed to show that year: the whole stretch under the year takes the press, also under a year too narrow for its number. */
-.cal-strip-years span { position: absolute; min-width: max-content; min-height: 16px; padding-left: 6px; color: var(--muted); font-size: 11.5px; font-weight: 550; line-height: 16px; cursor: pointer; }
-.cal-strip-years span:hover { color: var(--ink); }
-/* On a phone the year takes a thumb: the press reaches down under the number. */
-.cal-strip-years span:not(:empty) { z-index: 1; }
-@media (max-width: 700px) { .cal-strip-years span { min-height: 32px; padding-bottom: 16px; } }
+/* The years, quiet until asked: the first year, a few after it and Today, in the title's serif, and a faint mark where the other years begin.
+   A press anywhere under a year shows that year. Where a mouse points, one thin line falls through the band and the month is named under it. */
+.cal-strip-years { position: relative; height: 24px; margin-top: -5px; font-family: var(--serif); white-space: nowrap; }
+.cal-strip-years span { position: absolute; top: 0; height: 100%; color: var(--muted); font-size: 13.5px; line-height: 24px; cursor: pointer; transition: opacity .14s; }
+.cal-strip-years span.named:hover { color: var(--ink); }
+.cal-strip-years span.mark::before { content: ""; position: absolute; top: 10px; left: -0.5px; width: 1px; height: 5px; border-radius: 1px; background: color-mix(in srgb, var(--muted) 42%, transparent); }
+.cal-strip-years b { position: absolute; top: 0; color: var(--muted); font-size: 13.5px; font-weight: 400; line-height: 24px; pointer-events: none; transition: opacity .14s; }
+.cal-strip-years .today { right: 0; }
+.cal-strip-years .under { opacity: 0; }
+.cal-strip-years .said { z-index: 1; transform: translateX(-50%); color: var(--ink); font-size: 15.5px; }
+.cal-strip-hair { position: absolute; z-index: 1; top: 5px; height: 37px; width: 1px; margin-left: -0.5px; background: color-mix(in srgb, var(--green) 62%, transparent); pointer-events: none; }
+@media (max-width: 700px) { .cal-strip-years { height: 36px; } }
 @media (prefers-reduced-motion: reduce) { .cal-strip-win { transition: none; } }
 
 .cal-none { display: grid; gap: 16px; justify-items: center; align-content: center; min-height: 320px; }

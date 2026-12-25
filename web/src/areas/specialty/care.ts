@@ -38,7 +38,7 @@ export function sortedBy(events: HealthEvent[], nodes: RecordNode[]): Sorted {
   const always = (who: string) => { const kinds = known.get(who); return kinds?.size === 1 ? [...kinds][0]! : ""; };
   const first = new Map(care.map((e) => [e.id, e.specialty ? careName(e.specialty) : e.people.map((who) => told.get(who)).find(Boolean) || ruled.get(e.id) || there(e) || e.people.map(always).find(Boolean) || ""]));
   const led = (e: HealthEvent) => (e.from ?? []).map((id) => first.get(id)).find(Boolean) ?? "";
-  const of = (e: HealthEvent) => first.get(e.id) || led(e) || (e.kind === "scan" ? specialtyNamed(...placesOf(e)) || "Imaging" : "");
+  const of = (e: HealthEvent) => first.get(e.id) || led(e) || (e.kind === "scan" ? specialtyNamed(...placesOf(e)) || "Radiology" : "");
 
   const byName = new Map<string, HealthEvent[]>(), rest: HealthEvent[] = [];
   for (const e of care) { const name = of(e); if (name) byName.set(name, [...byName.get(name) ?? [], e]); else rest.push(e); }

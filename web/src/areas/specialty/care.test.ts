@@ -16,8 +16,8 @@ test("care is grouped by its kind, worked out from what the visit, the clinician
   const thought = event("explanation", "2025-02-02", { title: "Heart-Shaped Bruise", places: ["Northside Physical Therapy"] }), fall = event("injury", "2024-02-28", { title: "Fall" }), mine = event("note", "2024-03-03", { title: "Dental Thoughts" });
   const who = event("visit", "2023-07-07", { people: ["Jo Reyes, PA"], places: ["North Hospital"] }), pill = event("treatment", "2023-07-08", { title: "Naproxen 500 mg", people: ["Jo Reyes, PA"] }), lone = event("visit", "2021-01-01", { title: "Clinic Visit", places: ["My Notes"] });
   const { groups, open, mine: tagged } = sortedBy([ortho, again, xray, mri, teeth, pt, thought, fall, mine, who, pill, lone], [visit]);
-  // The latest first. A scan goes with the care that asked for it, and one nobody asked for is Imaging. An injury and the patient's own note are no specialty's.
-  assert.deepEqual(names(groups), ["Dental 1", "Physical Therapy 2", "Orthopedics 3", "Imaging 1"]);
+  // The latest first. A scan goes with the care that asked for it, and one nobody asked for is Radiology. An injury and the patient's own note are no specialty's.
+  assert.deepEqual(names(groups), ["Dental 1", "Physical Therapy 2", "Orthopedics 3", "Radiology 1"]);
   assert.deepEqual(groups[2]!.events.map((e) => e.id), [ortho.id, again.id, xray.id]);
   assert.deepEqual([groups[2]!.first, groups[2]!.last], ["2024-03-01", "2024-05-01"]);
   // What names no kind of care waits to be named: once for each person, and once for a thing that names nobody.

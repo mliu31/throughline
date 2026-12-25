@@ -2,35 +2,35 @@ import { useEffect, useState } from "react";
 import { makeMemory } from "../../lib/store.ts";
 import type { RecordNode } from "../../lib/types.ts";
 import { arrived, arriving } from "../../nav.ts";
-import { entryOf } from "./entries.ts";
-import { pageWith } from "./paging.ts";
+import { entryOf, type Entry } from "./entries.ts";
 import { batchId, insides, looseId, looseMost, rows, seeking, setPanel } from "./panels.ts";
-import type { Item } from "./timeline.ts";
-import { turnTo } from "./useFilters.ts";
 import { recordGroups } from "./visit.ts";
 
 // Records just linked, marked for a moment where they are now.
 const marked = makeMemory<readonly string[]>([]);
 export const useMarked = (id: string) => marked.use()[0].includes(id);
 
-// Someone came here for one entry: from another page, from a dot in the picture, or after linking records. The list turns to its page,
-// the entry opens, the page scrolls to it, and it is marked for a moment. Filters that hide it are cleared.
-export function useArriving(items: Item[], loose: RecordNode[], start: number, clear: (() => void) | null): string {
+// Someone came here for one entry: from another page, or after linking records. The list shows everything, the entry opens, the page scrolls to it,
+// and it is marked for a moment. `all` says whether everything is listed now, and `showAll` lists it.
+export function useArriving(entries: Entry[], loose: RecordNode[], all: boolean, showAll: () => void): string {
   const [coming] = arriving.use(), [sought] = seeking.use(), [glow, setGlow] = useState(""), [on] = marked.use();
-  const here = coming?.page === "/timeline" ? { id: coming.ids[0] || "", records: [] as string[] } : sought;
+  const here = coming?.page === "/health" ? { id: coming.ids[0] || "", records: [] as string[] } : sought;
   const end = () => { arrived(); seeking.set(null); };
   useEffect(() => {
     if (!here) return;
-    const { records } = here, entries = items.map((item) => item.entry), entry = here.id ? entryOf(entries, here.id) : entries.find((one) => one.records.some((n) => n.id === records[0]));
-    const waiting = entry ? -1 : loose.findIndex((n) => records.includes(n.id)), id = entry?.id || looseId, at = entry ? entries.indexOf(entry) : 0;
-    if (!entry && waiting < 0) { clear?.(); return; }
-    if (entry && pageWith(at, items.length) !== start) { void turnTo(pageWith(at, items.length), { quiet: true }); return; }
+    const { records } = here, entry = here.id ? entryOf(entries, here.id) : entries.find((one) => one.records.some((n) => n.id === records[0]));
+    const waiting = entry ? -1 : loose.findIndex((n) => records.includes(n.id)), id = entry?.id || looseId;
+    if (!entry && waiting < 0) return;
+    if (!all) { showAll(); return; }
     if (entry && records.length) {
       for (const { lists } of recordGroups(entry.records)) for (const { label, items: list } of lists) if (list.some((n) => records.includes(n.id))) setPanel(batchId(id, label), true);
       setPanel("all-" + id, true);
     }
     if (waiting >= looseMost.get()) looseMost.set(waiting + 1);
-    if (entry?.kind !== "note") setPanel(id, true);
+    // A note the patient wrote opens as its own record, when pressed.
+    // Whatever was opened on an earlier arrival closes, so the one row someone came for is the one open.
+    if (entry) for (const one of entries) if (one.id !== id) setPanel(one.id, false);
+    if (!(entry?.kind === "note" && entry.records[0])) setPanel(id, true);
     const row = rows.get(id);
     if (!row) return;
     if (records.length) marked.set(records); else setGlow(id);
@@ -43,7 +43,7 @@ export function useArriving(items: Item[], loose: RecordNode[], start: number, c
     // Again once the page has laid itself out, and after the router has put a new page at its top.
     requestAnimationFrame(() => requestAnimationFrame(() => { if (row.isConnected) show(); }));
     end();
-  }, [here, items, loose, start]);
+  }, [here, entries, loose, all]);
   // Nothing by that name is here, even with every filter cleared.
   const seeks = !!here;
   useEffect(() => { if (!seeks) return; const late = setTimeout(end, 2000); return () => clearTimeout(late); }, [seeks]);

@@ -2,9 +2,12 @@ import { nodeOf } from "../../lib/store.ts";
 import type { PopupProps } from "../../popups.ts";
 import { RecordRow } from "../../ui/parts.tsx";
 import { apartIn, recordName } from "../timeline/naming.ts";
-import { Popup } from "../../ui/popup.tsx";
+import { openPopup, Popup } from "../../ui/popup.tsx";
 
-// The records one thing on the map came from, oldest first.
+// Opens the one record there is, or a list of them.
+export const openNodes = (title: string, ids: string[]) => ids.length === 1 ? openPopup("record", { id: ids[0]! }) : openPopup("eventRecords", { title, ids });
+
+// The records one thing came from, oldest first.
 export function EventRecords({ title, ids }: PopupProps["eventRecords"]) {
   const records = ids.map((id) => nodeOf(id)).filter((n) => n !== undefined).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   const apart = apartIn(records);

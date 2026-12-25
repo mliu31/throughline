@@ -1,54 +1,19 @@
 /* React Aria hides a new list for 0.6 seconds on touch computers. This one is already in its place (as .pickpop in styles.css). */
 .tagmenu { outline: none; opacity: 1 !important; clip: auto !important; clip-path: none !important; mask-image: none !important; }
 /* A visit someone came here for. The list's edges would cut off the glow that .justadded draws outside, so this one is drawn inside. */
-.sourcevisit.justadded { outline: 3px solid transparent; outline-offset: -3px; animation: visithere 2.4s ease-out; }
-@keyframes visithere { 0%, 40% { outline-color: #8fb59c; } }
-@media (prefers-reduced-motion: reduce) { .sourcevisit.justadded { animation: none; outline-color: #8fb59c; } }
 /* A part's label sits on the same line as its first words, whatever they are: a tag, a title or a quote. */
 .visit-part { align-items: baseline; }
 
 /* Wide enough for the longest day on one line ("By Sep 26, 2026"), with room before the name. What is inside lines up under the name. */
-@media (min-width: 481px) { .tl-list .visit-row { grid-template-columns: 126px minmax(0, 1fr) minmax(22px, auto) 16px; } }
-@media (min-width: 701px) {
-  .tl-list .sourcevisit > .visitdetails { padding-left: 156px; }
-  .tl-list .visit-part { grid-template-columns: 126px minmax(0, 1fr); margin-left: -136px; }
-}
 :is(.sourcevisit, .unlinked-records)[open] > summary, :is(.sourcevisit, .unlinked-records)[open] > summary:hover { background: var(--hover); }
-/* An entry's day, name and tags share one line, whatever their sizes. */
-.tl-list .visit-row { align-items: baseline; }
-.tl-list .visittitle { gap: 4px 9px; }
-.tl-list .visittitle > strong { overflow-wrap: anywhere; }
-.tl-list .visit-count { padding-top: 0; }
-.tl-list .visit-row > .visit-chevron { align-self: start; min-height: 26px; }
-.tl-kind { display: inline-flex; align-items: baseline; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 500; }
-.tl-kind svg { align-self: center; }
-.tl-list .visitstatus { text-transform: none; }
-.timeline-entry .visitmeta.tl-preview, .tl-preview { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Open, the words themselves are inside. */
-.sourcevisit[open] > summary .tl-preview { display: none; }
 .visit-part .tl-record .recordrow { padding-block: 4px; }
 .visit-part .tl-record:has(+ .tl-record) { padding-bottom: 8px; margin-bottom: 8px; }
-.sourcevisit > .visitdetails > [data-visit-summary]:last-child > .visit-part:last-child { border-bottom: 0; }
-.tag.suggestion.guess { border-style: dashed; }
 /* One that is only told, with nothing to press. */
 .tag.suggestion.told { gap: 5px; padding: 0 10px 0 8px; }
-.tl-failed { display: grid; gap: 16px; justify-items: center; align-content: center; min-height: 320px; padding: 24px; text-align: center; }
-.tl-failed h2 { margin: 0; }
 
 /* The filters sit on the page, and the picture, the list and the records with no visit are a card each. */
-.tl-filters { margin-bottom: 18px; }
-.tl-filters input { text-overflow: ellipsis; }
-.tl-filters :is(select, input).set { border-color: #488165; background-color: #edf4e8; font-weight: 600; }
 .tl-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-panel); margin-bottom: 18px; }
-.tl-none { padding: 20px; color: var(--muted); }
-.tl-list { margin-bottom: 18px; }
-.tl-list:focus { outline: none; }
-.tl-list #timeline-count { color: var(--muted); font-size: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); }
-.tl-list h3.timeline-group:first-child { border-top: 0; }
-.tl-list .sourcevisit + .timeline-entry, .tl-list .timeline-entry + .sourcevisit { border-top: 1px solid var(--line); }
-.tl-pager { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-.tl-pager .iconbtn { color: var(--ink); }
-:is(.tl-pager, .tl-top) .iconbtn:disabled { opacity: .28; cursor: default; background: none; }
 .tl-drafts { padding: 16px 20px 8px; }
 .tl-drafts h2 { margin-bottom: 6px; font-size: 21px; }
 .tl-drafts button { display: grid; grid-template-columns: minmax(0, 1fr) auto 16px; gap: 12px; align-items: center; width: calc(100% + 16px); margin: 0 -8px; padding: 9px 8px; border-radius: var(--radius); text-align: left; }
@@ -57,53 +22,6 @@
 .tl-drafts time { color: var(--muted); font-size: 12px; }
 .tl-drafts svg { color: var(--green); }
 
-/* The picture. Names stay put at the left, and the years scroll beside them when they do not fit. */
-.tl-picture { --row: 38px; --head: 34px; padding: 14px 18px 12px; }
-.tl-picture.months { --row: 60px; }
-.tl-lanes { display: flex; gap: 12px; }
-.tl-names { flex: none; width: 150px; margin-left: -7px; }
-.tl-top { display: flex; align-items: center; gap: 2px; height: var(--head); }
-.tl-top .iconbtn { width: 26px; height: 26px; }
-.tl-top b { font-size: 15px; font-variant-numeric: tabular-nums; }
-.tl-name { display: flex; align-items: center; height: var(--row); font-size: 13px; line-height: 1.15; }
-.tl-name button { max-width: 100%; padding: 3px 7px; border-radius: 6px; font-weight: 600; text-align: left; }
-.tl-name button:hover { background: var(--hover); }
-.tl-name button span { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.tl-name > span { padding: 0 7px; color: var(--muted); }
-.tl-scroll { --l: 0px; --r: 0px; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); }
-.tl-scroll.before { --l: 26px; }
-.tl-scroll.after { --r: 26px; }
-.tl-field { position: relative; overflow: clip; padding-top: var(--head); }
-.tl-column { position: absolute; top: 0; bottom: 0; display: block; padding: 3px 0 0; border-radius: 7px; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; }
-/* Its words stay at the top of a column that is a button, not in its middle. */
-button.tl-column { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
-.tl-column span { display: inline-block; padding: 3px 6px; border: 1px solid transparent; border-radius: 6px; line-height: 1.3; white-space: nowrap; }
-.tl-column small { display: block; font-size: 11px; line-height: 1; }
-button.tl-column span { border-color: #dbe2d7; background: var(--soft); color: var(--ink); }
-button.tl-column:hover { background: rgb(0 0 0 / .045); }
-button.tl-column:hover span { border-color: #9fb3a5; background: var(--paper); }
-button.tl-column:focus-visible { outline-offset: -2px; }
-.months .tl-column + .tl-column { border-left: 1px solid #e9ede5; border-radius: 0; }
-.tl-row { position: relative; height: var(--row); pointer-events: none; }
-.tl-bar { position: absolute; top: calc(50% - 4px); height: 8px; border-radius: 4px; background: #488165; opacity: .22; }
-.tl-spot { position: absolute; top: 50%; display: grid; place-items: center; width: 24px; height: 24px; margin: -12px 0 0 -12px; }
-.tl-dot { --size: 11px; display: inline-block; flex: none; width: var(--size); height: var(--size); border: 2px solid #488165; border-radius: 50%; background: #488165; box-shadow: 0 0 0 1.2px var(--paper); }
-.tl-row.none .tl-dot { border-color: #a9b5a9; background: #a9b5a9; }
-/* The map's three looks: the patient's own is filled, one found in the records is outlined, and a guess is dashed. */
-:is(.tl-row, .tl-legend):is(.found, .guess) .tl-dot { border-color: #285a47; background: var(--paper); }
-:is(.tl-row, .tl-legend).guess .tl-dot { border: 0; background: radial-gradient(closest-side, var(--paper) 62%, transparent 68%), repeating-conic-gradient(from 12deg, #285a47 0 38deg, var(--paper) 0 60deg); }
-/* On the patient's own problem, an entry they have not confirmed is the same dot, faint. */
-.tl-row.mine .tl-dot.maybe, .tl-legend.maybe .tl-dot { border-color: #8fb59c; background: #dcebdb; }
-.months .tl-row .tl-dot { --size: 14px; }
-button.tl-spot { border-radius: 50%; pointer-events: auto; }
-button.tl-spot:hover { z-index: 1; background: var(--hover); }
-.tl-label { position: absolute; top: 22px; margin-left: 12px; transform: translateX(-50%); color: #4d5f55; font-size: 12px; font-weight: 500; line-height: 1.2; white-space: nowrap; }
-.tl-label.above { top: auto; bottom: 22px; }
-button.tl-spot:hover .tl-label { color: var(--green); }
-.tl-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-height: 28px; margin-top: 6px; color: var(--muted); font-size: 12px; }
-.tl-key .textbtn { padding: 4px 0; }
-.tl-legend { display: inline-flex; align-items: center; gap: 6px; }
-.tl-legend .tl-dot { --size: 12px; }
 
 /* A record and the button that says where it belongs. */
 .tl-record { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; border-bottom: 1px solid var(--line); border-radius: 3px; }
@@ -134,14 +52,6 @@ input[type="search"].tl-find { width: 100%; margin-top: 12px; }
 .tl-choices .textbtn { justify-self: start; margin-top: 4px; }
 
 @media (max-width: 700px) {
-  .tl-filters label { grid-column: span 1; }
-  .tl-picture { --row: 44px; padding: 10px 12px; }
-  .tl-names { width: 98px; }
-  .tl-list .visitdate br { display: none; }
-  .tl-list .visit-row > .visit-chevron { min-height: 20px; }
-  .tl-name { font-size: 12px; }
-  .tl-lanes { gap: 8px; }
-  .tl-list #timeline-count { padding-inline: 14px; }
   .tl-record { grid-template-columns: minmax(0, 1fr); gap: 0; padding-bottom: 8px; }
   .tl-record .tl-move { justify-self: start; margin-left: 46px; }
   .tl-choices label { grid-template-columns: 17px minmax(0, 1fr) auto; }
@@ -154,8 +64,6 @@ input[type="search"].tl-find { width: 100%; margin-top: 12px; }
   .visit-quote { -webkit-line-clamp: 9; }
 }
 /* In the sample workspace the title row also holds a quiet button. */
-.tl-actions { align-items: center; }
-.tl-actions .textbtn { margin-right: 8px; }
 .tl-choices small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 /* A button that is all a part holds sits on its label's line by its words, not by its icon. */
 .visit-part > div > .textbtn { align-items: baseline; }
@@ -164,12 +72,9 @@ input[type="search"].tl-find { width: 100%; margin-top: 12px; }
 /* An opened entry: what was said on the left, the records it came from on the right. Space parts them, not lines. */
 .tl-open { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 36%); gap: 32px; padding: 10px 0 14px; }
 .tl-open.bare { grid-template-columns: minmax(0, 1fr); }
-.tl-list .tl-open .visit-part { display: block; margin: 0; padding: 0 0 18px; border: 0; }
 .tl-open .visit-part h4, .tl-files > h4 { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .tl-words > :is(.visit-quote, .visit-source) { display: block; }
 .tl-words > .visit-source + .visit-quote { margin-top: 14px; }
-/* The tag stays on the row: the opened entry no longer repeats it. */
-.tl-list .sourcevisit[open]:has([data-visit-summary]) > summary .tag { display: inline-flex; }
 /* A record in the narrow column: its name, where, then when, under one another. Move sits at the end of the last line. */
 .tl-files .tl-record { position: relative; display: block; border-bottom: 0; }
 .tl-files .recordrow { display: grid; grid-template-columns: auto minmax(0, 1fr) 14px; gap: 0 10px; align-items: start; padding-block: 7px; }
@@ -194,6 +99,3 @@ input[type="search"].tl-find { width: 100%; margin-top: 12px; }
 @media (max-width: 760px) {
   .tl-open { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
-/* The pencil wraps with the last tag, never alone. */
-.tl-list .visittitle .tagend { display: inline-flex; align-items: center; gap: 4px 9px; }
-.tl-list .visittitle .tagend > .suggestions:empty { display: none; }

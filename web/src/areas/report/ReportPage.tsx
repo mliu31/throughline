@@ -4,11 +4,11 @@ import { useWrittenText } from "../../lib/files.ts";
 import { changed, loadEvents, makeMemory, nodeOf, useDb, useEvents } from "../../lib/store.ts";
 import { fmt, shown, today } from "../../lib/text.ts";
 import type { EventProblem, Events, HealthEvent, RecordNode } from "../../lib/types.ts";
-import { go } from "../../nav.ts";
+import { go, goBack, showProblem } from "../../nav.ts";
 import { Button } from "../../ui/parts.tsx";
 import { openPopup } from "../../ui/popup.tsx";
 import { Wait } from "../../ui/Wait.tsx";
-import { openNodes } from "../map/Peek.tsx";
+import { openNodes } from "../map/popups.tsx";
 import { charted, oneEach } from "../map/records.ts";
 import { fitPages, fitParts, type Fitted, leftOut, type Pages } from "./fit.ts";
 import { ageOn, personOf, type Word } from "./own.ts";
@@ -18,7 +18,7 @@ import { conclusionOf, sheetOf, type Row } from "./sheet.ts";
 import { saveOnLeaving, wordsOf, write } from "./words.ts";
 import "./report.css";
 
-const Back = ({ to }: { to?: string }) => <Button look="textbtn" icon="back" onPress={() => go("/map", to ? { problem: [to] } : {})}>My Health</Button>;
+const Back = ({ to }: { to?: string }) => <Button look="textbtn" icon="back" onPress={() => goBack(() => to ? showProblem(to) : go("/health"))}>My Health</Button>;
 export function ReportPage() {
   const { problem: id = "" } = useSearch({ from: "/report" }), { events: built, error } = useEvents(), problem = built?.problems.find((p) => p.id === id);
   useEffect(saveOnLeaving, []);

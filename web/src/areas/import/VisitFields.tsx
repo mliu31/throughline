@@ -11,7 +11,7 @@ import { PaperPages, type Pointing } from "./PaperPages.tsx";
 import { asking, changed, duplicates, missing, notes, sourceOf, type Draft, type Field, type Found, type Mark, type PageWords } from "./paperForm.ts";
 
 const specialties: Option[] = ["Primary care", "Urgent care", "Emergency", "Orthopedics", "Physical therapy", "Cardiology", "Dermatology", "Neurology", "Gastroenterology",
-  "Women's health", "Pediatrics", "Mental health", "Eye care", "Dental", "Imaging", "Lab"].map((name) => ({ name }));
+  "Women's health", "Pediatrics", "Mental health", "Eye care", "Dental", "Radiology", "Lab"].map((name) => ({ name }));
 const story = [
   ["complaint", "Why you went", "The pain, worry or check-up that brought you in"],
   ["diagnosis", "What they thought", "What they said it was, even if they weren’t sure"],

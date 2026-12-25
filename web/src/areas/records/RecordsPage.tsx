@@ -5,6 +5,7 @@ import { api } from "../../lib/api.ts";
 import { db, reload, useDb } from "../../lib/store.ts";
 import { shown, today } from "../../lib/text.ts";
 import { arrived, arriving, setSearch } from "../../nav.ts";
+import { Icon } from "../../ui/Icon.tsx";
 import { Button } from "../../ui/parts.tsx";
 import { note, openPopup } from "../../ui/popup.tsx";
 import { RequestsSection } from "../requests/RequestsSection.tsx";
@@ -12,6 +13,10 @@ import { Added, CallSection, KeptSection } from "./CallSection.tsx";
 import { unfolded } from "./kept.ts";
 import { Outline } from "./Outline.tsx";
 import { landing, oldestRefresh, recordSystems, type System } from "./received.ts";
+import { LooseRecords, Panel } from "../timeline/OpenEntry.tsx";
+import { looseId } from "../timeline/panels.ts";
+import { useListed } from "../timeline/useListed.ts";
+import "../timeline/timeline.css";
 
 const AddData = () => <Button icon="plus" primary onPress={() => openPopup("addData", {})}>Add Data</Button>;
 export function RecordsActions() {
@@ -72,10 +77,17 @@ function useJump(systems: System[]) {
   }, [source]);
 }
 
+// Records that are under no visit, after the health systems, the latest first as the page is: each can be linked to one from here.
+function Unlinked() {
+  const { all } = useListed(), loose = useMemo(() => [...all.loose.filter((n) => n.date).reverse(), ...all.loose.filter((n) => !n.date)], [all]);
+  if (!loose.length) return null;
+  return <section className="records-source tl-loose" id="records-unlinked"><Panel id={looseId} className="unlinked-records" summary={<><h2>Not Linked to a Visit ({loose.length.toLocaleString("en-US")})</h2><span className="visit-chevron"><Icon name="next" size={16} /></span></>}><LooseRecords records={loose} /></Panel></section>;
+}
+
 export function RecordsPage() {
   const db = useDb(), systems = useMemo(() => recordSystems(db, today()), [db]), page = useRef<HTMLDivElement>(null), added = useArrivals(systems);
   useJump(systems);
   if (!systems.length) return <><div className="records-start"><p>Add the hospitals and clinics you have been to. Each one needs your portal sign-in to import.</p><div className="formactions"><AddData /></div></div><RequestsSection /></>;
-  return <div className="records-layout"><div ref={page}><RequestsSection /><div className="records-by-source"><Added.Provider value={added}>{systems.map((system) => <SystemCard key={system.key} system={system} />)}</Added.Provider></div></div>
+  return <div className="records-layout"><div ref={page}><RequestsSection /><div className="records-by-source"><Added.Provider value={added}>{systems.map((system) => <SystemCard key={system.key} system={system} />)}</Added.Provider><Unlinked /></div></div>
     <Outline systems={systems} page={page} /></div>;
 }

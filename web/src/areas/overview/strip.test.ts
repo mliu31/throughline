@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backAt, backBy, endOf, monthOf, rangeOf, stripOf, windowOf, backOfYear, blocksOf } from "./strip.ts";
+import { backAt, backBy, endOf, monthOf, rangeOf, stripOf, windowOf, backOfYear, blocksOf, monthAt } from "./strip.ts";
 
 // Made-up days only.
 const today = "2026-12-22";
@@ -27,11 +27,14 @@ test("pressing the strip starts the window at the month pressed, and it never le
   assert.deepEqual([backAt(strip, 0), backAt(strip, .5), backAt(strip, .51), backAt(strip, .53), backAt(strip, 1)], [36, 12, 12, 11, 0]);
   assert.deepEqual([backBy(strip, 0, -.25), backBy(strip, 12, .125), backBy(strip, 0, .5), backBy(strip, 30, -1)], [12, 6, 0, 36]);
 });
-test("a year in part is as wide as its months, and says its number only where it fits", () => {
+test("a year in part is as wide as its months, and the first year and a few after it at even steps say their number", () => {
   const strip = stripOf(["2024-03-01"], "2026-01-10", 300)!;
   assert.deepEqual([strip.months, strip.years.at(-1)!.wide, strip.years.at(-1)!.label, strip.years[0]!.label], [25, 1 / 25, false, true]);
   const long = stripOf(["1990-03-01"], today, 340)!;
-  assert.deepEqual(long.years.filter((y) => y.label).map((y) => y.year), [1990, 1995, 2000, 2005, 2010, 2015, 2020]);
+  assert.deepEqual(long.years.filter((y) => y.label).map((y) => y.year), [1990, 2010]);
+  // None stands where it would touch "Today".
+  assert.deepEqual(stripOf(["2017-03-01"], today, 1000)!.years.filter((y) => y.label).map((y) => y.year).at(-1), 2025);
+  assert.deepEqual([monthAt(long, 0), monthAt(long, 1), monthAt(long, .5).slice(0, 4)], ["1990-01", today.slice(0, 7), "2008"]);
 });
 test("the months in view are named, and end on the last day of their last month", () => {
   assert.deepEqual([monthOf(today, 0), monthOf(today, 11), monthOf(today, 12)], ["2026-12", "2026-01", "2025-12"]);

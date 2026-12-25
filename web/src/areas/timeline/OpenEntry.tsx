@@ -26,15 +26,19 @@ export function Panel({ id, summary, className, children }: { id: string; summar
 const openRecord = (id: string) => openPopup("record", { id });
 // A few records, or records all of one kind, are listed as they are. More than that are listed by kind, each kind folded with its count.
 const few = 6;
-export const OpenEntry = memo(function OpenEntry({ id }: { id: string }) {
+// `named`: what the row above already calls it. Words that say only that are not said again under it.
+const plain = (words: string) => words.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const OpenEntry = memo(function OpenEntry({ id, named = "" }: { id: string; named?: string }) {
   const entry = useContext(Entries).entries.get(id), { events: built } = useEvents(), all = usePanel("all-" + id);
   if (!entry) return null;
-  const { event, visits, records } = entry, place = placeIdOf(entry), quotes = !visits.length && event && built ? quotesOf(event, built.records, records) : [], many = records.length > few && recordGroups(records).flatMap(({ lists }) => lists).length > 1;
+  const { event, visits, records } = entry, place = placeIdOf(entry), quotes = !visits.length && event && built ? quotesOf(event, built.records, records).filter((one) => !named || plain(one.words) !== plain(named)) : [], many = records.length > few && recordGroups(records).flatMap(({ lists }) => lists).length > 1;
   // A visit read from a paper is told by that paper. One with a record of its own also leads to that.
   const own = visits.find(({ visit }) => !visit.referenceOnly && !visit.paper)?.visit.id;
   const original = own && <Button look="textbtn" icon="folder" onPress={() => openRecord(own)}>Open Visit Record</Button>;
   // What was said on the left, and the records it came from on the right.
   const words = visits.length ? <VisitSummary entry={entry} /> : quotes.length > 0 && <Quotes items={quotes}>{null}</Quotes>;
+  // A note the patient wrote is its own record: its words lead to it, so it is not listed again beside them.
+  if (entry.kind === "note" && records.length === 1 && quotes.length > 0 && quotes.every((one) => one.record.id === records[0]!.id)) return <div className="tl-open bare" data-visit-summary={id} ref={insides.mark(id)}><div className="tl-words">{words}</div></div>;
   return <div className={"tl-open" + (words ? "" : " bare")} data-visit-summary={id} ref={insides.mark(id)}>{words && <div className="tl-words">{words}</div>}
     <section className="tl-files" aria-label="Records">{records.length > 0 && <h4>{records.length === 1 ? "Record" : "Records (" + records.length + ")"}</h4>}
       {many ? all ? <GroupedRecords records={records} of={id} inVisit={!!place} /> : <Kinds records={records} of={id} inVisit={!!place} /> : <div ref={insides.mark("records-" + id)}><Rows items={records} inVisit={!!place} /></div>}

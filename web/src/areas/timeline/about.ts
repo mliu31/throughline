@@ -58,8 +58,6 @@ export function aboutEntries(db: Pick<State, "nodes" | "edges">, entries: Entry[
   }
   return { problems, on, maybe, of };
 }
-// A problem the records named that the patient has since taken as theirs is the same filter under its new id.
-export const sameProblem = (problem: string, problems: Problem[]) => problems.some(({ id }) => id === problem) ? problem : problems.find(({ title }) => plain(title) === called.get(problem))?.id ?? problem;
 
 // An answer shows at once, before the records come back with it.
 export interface Answer { on?: string; off?: string; guess?: string }

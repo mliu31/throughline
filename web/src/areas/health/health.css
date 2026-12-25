@@ -1,0 +1,387 @@
+/* A word longer than its line breaks where it must, so no name can push a panel wider than the page. */
+.mx-all, .wh { overflow-wrap: anywhere; }
+.cf-tags .tag { max-width: 100%; white-space: normal; }
+.cf-tags .tag > button:first-child { min-width: 0; text-align: left; }
+
+/* One thread's line of time, wherever it is drawn. */
+.th-line { position: relative; display: block; height: 14px; }
+.th-line i { position: absolute; top: 0; bottom: 0; }
+.th-line .life { border-radius: 7px; background: var(--fill); }
+.th-line .day { width: 3px; margin-left: -1.5px; border-radius: 1.5px; background: var(--green); }
+/* The dot is as high as the band, so the last day's own line is wholly under it. */
+.th-line .alive { z-index: 1; right: -7px; width: 14px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 2px var(--row, var(--paper)); }
+.th-line.found .life { top: 50%; bottom: auto; height: 1.5px; margin-top: -0.75px; border-radius: 0; background: var(--line); }
+.th-line.found .day { background: #8fa399; }
+.th-stand { overflow: hidden; color: var(--muted); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.th-stand .ov-due { display: inline-block; }
+
+/* A, Throughlines. */
+.th { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
+/* One sheet, set like a book: each part has its heading in the title's serif, its count small beside it, and a pause of space before it. No boxes and no lines. */
+.th-pic { padding: 22px 14px 10px; }
+.th-group + .th-group { margin-top: 34px; }
+.th-group h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; padding: 0 10px; color: var(--ink); font: 400 23px/30px var(--serif); letter-spacing: -0.005em; white-space: nowrap; }
+.th-group h2 small { color: var(--muted); font: 400 15px/20px var(--serif); letter-spacing: 0; }
+.th-group.fold { margin-top: 26px; }
+.th-group.fold h2 { margin: 0; color: var(--muted); font-size: 17px; line-height: 24px; }
+.th-group.fold h2 small { font-size: 14px; }
+.th-group.fold[class] .th-fold { gap: 6px; align-items: baseline; }
+.th-group.fold .th-fold svg { align-self: center; }
+.th-group.fold .th-fold[aria-expanded="true"] { margin-bottom: 4px; }
+/* What waits for the patient's answer leads to its own page. Beside the rows it is a small soft yellow pill at the end of the first heading's line,
+   its right edge on the rows' own. With nothing waiting it is quiet. */
+.th-group h2 .th-pill { position: relative; top: -3px; display: inline-flex; align-items: center; gap: 7px; height: 26px; margin: -4px -10px -4px auto; padding: 0 10px 0 12px; border: 0; border-radius: 13px; background: #fbf1d6; color: var(--ink); font: 600 12.5px/18px var(--sans); letter-spacing: 0; cursor: pointer; }
+.th-group h2 .th-pill:hover { background: #f7eac6; filter: none; }
+.th-group h2 .th-pill svg { color: var(--muted); }
+.th-group h2 .th-pill::after { content: ""; position: absolute; inset: -9px 0; }
+/* With no suggestion to answer, the way there is one quiet word. */
+.th-all { gap: 5px; border-radius: 5px; color: var(--muted); font: 600 12.5px/18px var(--sans); letter-spacing: 0; }
+.th-all:hover { color: var(--ink); }
+.th-group h2 .th-all { margin: 0 -10px 0 auto; }
+.th-group h2:has(.th-all) { flex-wrap: wrap; }
+.th-all.out { justify-self: end; margin: -6px 0 -8px; }
+/* On a phone it is a note above the sheet, in line with the sheet's edges, with what it is and one button. */
+.th-ask { display: none; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; margin: 0 0 -6px; padding: 0 10px 0 25px; border: 0; border-radius: var(--radius-panel); background: #fbf4df; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.th-ask.all { display: flex; }
+.th-ask:hover { background: #f8eed0; filter: none; }
+.th-ask strong { font-weight: 600; }
+.th-go { display: flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 7px; background: var(--paper); box-shadow: 0 0 0 1px #e8dcb9; font-size: 13px; font-weight: 600; }
+@media (max-width: 700px) { .th-ask { display: flex; padding-left: 16px; } .th-group h2 .th-pill { display: none; } }
+.cf-panel .cf-head { margin: 0 0 16px; color: var(--ink); font: 400 23px/30px var(--serif); letter-spacing: -0.005em; }
+@media (max-width: 350px) { .cf .wh-title h2 { font-size: 23px; } }
+/* Resolved is folded away: its heading is the button, with the one caret every dropdown draws. */
+.th-fold { display: inline-flex; gap: 2px; align-items: center; margin: -4px -8px; padding: 4px 6px 4px 8px; border: 0; border-radius: var(--radius); background: none; color: inherit; font: inherit; cursor: pointer; }
+.th-fold:hover { background: var(--hover); }
+.th-fold svg { transition: transform 0.16s ease; }
+.th-fold[aria-expanded="false"] svg { transform: rotate(-90deg); }
+.th-row, .th-foot { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 138px; gap: 18px; align-items: center; }
+/* Today is the right end of every line: one faint line down the rows marks it. */
+.th-row:not(.now) .th-line::after { content: ""; position: absolute; top: calc((14px - var(--pitch)) / 2); bottom: calc((14px - var(--pitch)) / 2); right: -0.5px; border-right: 1px solid var(--line); }
+.th.alone { grid-template-columns: minmax(0, 1fr); }
+.th-row { width: 100%; height: var(--pitch); padding: 0 10px; border: 0; border-radius: var(--radius); background: none; text-align: left; transition: opacity 0.18s; }
+.th-row strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.th-row.care strong { font-weight: 500; }
+.th-row.found strong { color: var(--muted); font-weight: 500; }
+.th-row:hover { --row: #eeefe9; background: var(--row); filter: none; }
+.th-row.on { --row: var(--fill); background: var(--row); }
+.th-row.on .th-line .life { background: #dbe3d6; }
+.th-row.on.found .th-line .life { background: #c9d3c8; }
+.th-row.now .th-stand { color: var(--green); font-weight: 600; }
+/* Expand all and Show Fewer sit at the right end, the plus or the minus before the words, so the sign stays in one place as the list opens and shuts. */
+.th-row.th-more { display: flex; align-items: center; width: fit-content; margin-left: auto; }
+.th-more strong { display: flex; align-items: center; gap: 2px; overflow: visible; color: var(--green); font-weight: 600; }
+.th-more svg { margin-left: -3px; }
+.th-foot { margin-top: 6px; padding: 0 10px; }
+.th-foot .textbtn { min-height: 24px; padding: 0; color: var(--muted); font-size: 12.5px; font-weight: 500; }
+/* The lines run in from the left, the way the mark's own line does, one row after another. */
+@media (prefers-reduced-motion: no-preference) {
+  .th-row .th-line { animation: th-run 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--n) * 28ms); }
+  .th-row .th-stand { animation: th-in 0.4s ease both; animation-delay: calc(var(--n) * 28ms + 0.45s); }
+  .th-peek { animation: th-in 0.25s ease both; }
+}
+@keyframes th-run { from { clip-path: inset(-6px 100% -6px 0); } to { clip-path: inset(-6px -8px -6px 0); } }
+@keyframes th-in { from { opacity: 0; } to { opacity: 1; } }
+.th-peek { position: sticky; top: 24px; display: grid; align-content: start; gap: 18px; padding: 22px 22px 20px; }
+.th-head { display: grid; gap: 4px; }
+.th-peek h2 { margin: 0; font: 400 26px/1.15 var(--serif); letter-spacing: -0.01em; }
+.th-peek h3 { margin: 0 0 6px; }
+.th-peek .ov-list { margin-top: -4px; margin-bottom: -8px; }
+.th-peek .ov-row { padding: 8px 10px; }
+.th-peek > .btn { justify-self: start; }
+@media (max-width: 1099px) { .th { grid-template-columns: minmax(0, 1fr); } .th-peek { position: static; } .th-row, .th-foot { grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 138px; gap: 14px; } }
+@media (max-width: 700px) { .th-row, .th-foot { grid-template-columns: minmax(0, 136px) minmax(0, 1fr); gap: 0 12px; } .th-row { height: auto; min-height: 52px; padding-top: 7px; padding-bottom: 7px; } .th-row strong { white-space: normal; } .th-row .th-line { grid-area: 1 / 2 / 3 / 3; } .th-row .th-stand { grid-area: 2 / 1; } .th-row .th-line::after { content: none; } .th-foot > span:last-child { display: none; } .th-pic { padding: 12px 6px 10px; } }
+
+/* B, Contents. */
+.ct { max-width: 760px; margin: 18px auto 0; }
+.ct ol { margin: 0; padding: 0; list-style: none; }
+.ct section { margin-top: 44px; }
+.ct h2 { margin: 0 0 6px; padding: 0 12px; color: var(--muted); font: 600 12px/16px var(--sans); }
+.ct li button { display: grid; gap: 3px; width: 100%; padding: 12px; border: 0; border-radius: var(--radius); background: none; text-align: left; }
+.ct li button:hover { background: var(--hover); filter: none; }
+.ct > section > .textbtn { margin: 14px 0 0 12px; padding: 0; }
+
+/* C, The Body. */
+
+
+/* E, the mix: the lines, and the body beside them. */
+.mx-all { display: grid; gap: 18px; }
+.mx { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; align-items: start; }
+.mx.alone { grid-template-columns: minmax(0, 1fr); }
+.mx-open { margin: 2px 0 6px; border-radius: var(--radius-panel); background: var(--fill); scroll-margin: 16px 0 72px; }
+.mx-open .th-row, .mx-open .th-row:hover { --row: var(--fill); background: none; }
+.mx-brief { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 1fr) 138px; gap: 18px; align-items: start; padding: 6px 10px 16px; }
+.mx-brief.bare { grid-template-columns: minmax(0, 1fr) 138px; }
+.mx-brief h3 { margin: 0 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.mx-brief .ov-list { margin-top: -4px; margin-bottom: -8px; }
+.mx-brief .ov-row { padding: 6px 10px; }
+.mx-open .ov-row:hover { background: #dde5d8; }
+.mx-brief p { margin: 0; }
+.mx-go { display: grid; gap: 8px; }
+.mx-go .btn { justify-content: center; width: 100%; }
+@media (prefers-reduced-motion: no-preference) { .mx-open .mx-brief { animation: th-in 0.25s both; } }
+@media (max-width: 1099px) { .mx { grid-template-columns: minmax(0, 1fr); } .mx-brief { grid-template-columns: minmax(0, 170px) minmax(0, 1fr) 138px; gap: 14px; } }
+@media (max-width: 700px) { .mx-brief, .mx-brief.bare { grid-template-columns: minmax(0, 1fr); gap: 14px; } .mx-go { display: flex; flex-wrap: wrap; } .mx-go .btn { width: auto; } }
+.mx-all.events .mx:not(.alone) { grid-template-columns: minmax(0, 1fr) 340px; }
+.mx-all.order .mx:not(.alone) { grid-template-columns: minmax(0, 1fr) 280px; gap: 56px; }
+/* What a pressed row opens, three ways. */
+.mx-brief .ov-add { margin-top: 4px; }
+.mx-brief q { quotes: "\201c" "\201d"; line-height: 1.45; }
+.op-one { display: grid; gap: 2px; }
+.op-one + .op-one { margin-top: 6px; }
+/* The same answer in a panel beside the rows. */
+.mx.side { grid-template-columns: minmax(0, 1fr) 348px; }
+.mx-side { gap: 14px; }
+.mx-side.long { position: static; }
+.mx-side .mx-brief, .mx-side .mx-brief.bare { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0; animation: none; }
+.mx-side .mx-go { display: flex; flex-wrap: wrap; }
+.mx-side .mx-go .btn { width: auto; }
+.mx-side .mx-brief .ov-row:hover { background: var(--hover); }
+/* One answer: labelled lines, each left out when it has nothing to say. */
+.mx-go .ov-add { justify-self: start; margin-top: 4px; }
+.mx-side .mx-go .ov-add { margin-top: 0; }
+/* In the panel the buttons come first, under the name, so they are in view however long the answer is. */
+.mx-side .mx-brief { display: flex; flex-direction: column; }
+.mx-side .mx-go { order: -1; align-items: center; gap: 8px 10px; }
+.mx-side .op-one .ov-due { justify-self: start; margin-top: 2px; }
+@media (max-width: 1279px) { .mx.side { grid-template-columns: minmax(0, 1fr); } }
+.mx-side .mx-brief { align-items: stretch; }
+
+/* Three orders for the panel, to choose between: Now First, Like My Notes, One Line. */
+.mx-brief.pn { display: flex; flex-direction: column; align-items: stretch; gap: 18px; padding: 0; }
+.mx-open .mx-brief.pn { padding: 6px 10px 18px; }
+/* Words stay a line someone can read, however wide the page. */
+.pn-words { max-width: 640px; }
+.pn .mx-go { display: flex; flex-wrap: wrap; order: -1; align-items: center; gap: 8px 10px; }
+.pn .mx-go .btn { width: auto; }
+.pn h3, .pn h4 { margin: 0 0 2px; color: var(--muted); font: 600 12px/1.4 var(--sans); }
+.pn small, .wh-rail small, .wh-part small { color: var(--muted); font-size: 12.5px; }
+.pn b { font-weight: 600; }
+.pn p { margin: 0; }
+.pn .ov-list { margin: -2px -10px -6px; justify-self: stretch; }
+.pn .ov-add { justify-self: start; margin-top: 6px; }
+.pn .ov-due { justify-self: start; margin-top: 3px; }
+.pn-part { display: grid; gap: 2px; justify-items: start; min-width: 0; }
+/* One Line: every stop is when, what, who and the words that came of it, with its kind in the map's own circle. What is still going on has its circle filled, as the row's own Now is. */
+.pn-rail { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.pn-rail > li { position: relative; display: grid; min-width: 0; padding-left: 34px; }
+.pn-rail > li:not(:last-child)::after { content: ""; position: absolute; left: 10px; top: 20px; bottom: -18px; width: 2px; background: color-mix(in srgb, var(--green) 16%, transparent); }
+.pn-mark { position: absolute; z-index: 1; left: 0; top: -2px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--wash, var(--fill)); color: color-mix(in srgb, var(--tone, var(--muted)) 60%, #18271e); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tone, var(--muted)) 45%, var(--paper)); }
+.pn-rail > li.on .pn-mark { background: var(--green); color: var(--paper); box-shadow: none; }
+.pn-when small { font-size: 12px; }
+.pn-when { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; min-height: 18px; }
+.pn-when time { color: var(--muted); font: 600 12px/1.5 var(--sans); font-variant-numeric: tabular-nums; }
+.pn-rail > li.on .pn-when time { color: var(--green); }
+.pn-when .ov-due, .pn-when .ov-tag { margin: -3px 0; }
+.pn-node { display: grid; gap: 2px; justify-items: start; min-width: 0; color: inherit; font: inherit; text-align: left; }
+.pn-node strong { font-weight: 600; overflow-wrap: anywhere; }
+button.pn-node { position: relative; width: calc(100% + 16px); margin: -6px -8px; padding: 6px 30px 6px 8px; border: 0; border-radius: var(--radius); background: none; }
+button.pn-node:hover { background: var(--hover); }
+button.pn-node:focus-visible { outline-offset: -2px; }
+button.pn-node > svg { position: absolute; top: 27px; right: 8px; color: var(--muted); }
+.pn-words { margin-top: 4px; font-size: 13.5px; line-height: 1.45; }
+.pn-words > small { margin-right: 6px; }
+.pn-words q { quotes: "\201c" "\201d"; }
+/* All three on one screen. */
+.cmp-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.cmp-pick button { min-height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--muted); font: 600 13px var(--sans); }
+.cmp-pick button:hover { background: var(--fill); }
+.cmp-pick button[aria-pressed="true"] { border-color: transparent; background: var(--fill); color: var(--ink); }
+.pn-also { color: var(--ink) !important; font-size: 13px !important; overflow-wrap: anywhere; }
+.pn-ask { order: -2; }
+/* The one question about a problem the records name, at the top of its panel: the map's own soft yellow note, set to the panel's width. */
+.pn-ask .hm-check { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0; padding: 14px 16px; }
+.pn-ask .hm-check h2 { margin: 0; padding: 0; color: var(--ink); font: 400 18px/1.25 var(--serif); letter-spacing: -0.01em; text-wrap: balance; }
+.pn-ask .hm-check > span { display: flex; gap: 8px; }
+.pn-ask .hm-check .btn { background: var(--paper); }
+/* The Whole Story page. Its parts are the same in each way of laying it out: the problem's own line of time, everything that happened down one line, and short lists of what was tried. */
+.wh { display: grid; gap: 20px; }
+.wh-head { display: grid; gap: 14px; }
+.wh-head .pn-ask { order: 0; }
+.wh-back { display: inline-flex; gap: 2px; align-items: center; justify-self: start; margin-left: -4px; }
+.wh-title { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.wh-title h2 { margin: 0; font: 400 32px/1.15 var(--serif); letter-spacing: -0.015em; }
+.wh-acts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.wh-name { display: grid; gap: 4px; min-width: 0; }
+.wh-over { color: var(--muted); font-size: 13.5px; }
+.wh-strip { padding: 20px 26px 6px; }
+.wh-strip .th-line { --row: var(--paper); }
+.wh-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; align-items: start; }
+.wh-part, .wh-main { padding: 18px 20px 20px; }
+.wh-part h3, .wh-main h3 { margin: 0 0 12px; color: var(--muted); font: 600 12px/16px var(--sans); }
+.wh-part ul { display: grid; gap: 2px; margin: -6px -8px; padding: 0; list-style: none; }
+.wh-item { display: grid; gap: 1px; justify-items: start; width: 100%; padding: 6px 8px; border-radius: 8px; text-align: left; }
+.wh-item:hover { background: var(--fill); }
+.wh-item strong { font-weight: 600; }
+.wh-rail .hm-went { margin-top: 8px; }
+.wh-went { justify-self: start; width: fit-content; margin-top: 6px; cursor: pointer; }
+.wh-went:hover { color: var(--ink); }
+.wh-main { padding: 22px 26px 26px; }
+.pn-rail > li.wh-year { padding-left: 0; color: var(--ink); font: 400 21px/1.1 var(--serif); }
+.pn-rail > li.wh-year:not(:first-child) { margin-top: 10px; }
+.pn-rail > li.wh-year::after { content: none; }
+.wh-two { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 30vw, 420px); gap: 20px; align-items: start; }
+.wh-aside { position: sticky; top: 24px; display: grid; gap: 14px; max-height: calc(100vh - 48px); overflow-y: auto; scrollbar-width: none; }
+/* A row of the side: a name at the left, and how many or when at the right. */
+/* A row of the side: its name, and what is said of it at the right. What does not fit beside the name goes under it. */
+.wh-row { display: flex; flex-wrap: wrap; gap: 1px 12px; align-items: baseline; justify-content: space-between; }
+.wh-row > span { display: grid; gap: 1px; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.wh-row > small { white-space: nowrap; }
+div.wh-item:hover { background: none; }
+/* On the Whole Story the date has a column of its own before the line, read down like a margin. The kind stands beside the name. */
+.wh-rail { --date: 104px; --lead: 118px; }
+.wh-rail > li:not(.wh-year) { padding-left: calc(var(--lead) + 34px); }
+.wh-rail > li:not(.wh-year)::after { left: calc(var(--lead) + 10px); }
+.wh-rail > li > .pn-mark { left: var(--lead); }
+.wh-date { position: absolute; left: 0; top: 0; width: var(--date); color: var(--muted); font: 400 12.5px/18px var(--sans); font-variant-numeric: tabular-nums; text-align: right; text-wrap: balance; }
+.wh-rail > li.on .wh-date { color: var(--green); font-weight: 600; }
+.pn-head { display: flex; flex-wrap: wrap; gap: 0 8px; align-items: baseline; }
+.pn-head small { font-size: 12px; }
+.wh-rail button.pn-node > svg { top: 9px; }
+.pn-rail > li { transition: background-color .4s, box-shadow .4s; }
+.pn-rail > li.wh-here { border-radius: 4px; background: var(--fill); box-shadow: 0 0 0 8px var(--fill); }
+.wh-only { justify-content: flex-start; }
+/* With no room beside the story, what is being tried stays above it and the rest of the side comes after it. */
+@media (max-width: 960px) { .wh-two { grid-template-columns: minmax(0, 1fr); } .wh-aside { display: contents; } .wh-aside > * { order: 1; } .wh-aside > .wh-parts { order: -1; } }
+@media (max-width: 700px) { .wh-rail { --date: 0px; --lead: 0px; } .wh-date { position: static; width: auto; margin-bottom: 2px; text-align: left; } .wh-rail > li > .pn-mark { top: 18px; } .wh-rail > li:not(.wh-year)::after { top: 40px; } }
+@media (max-width: 700px) { .wh-title h2 { font-size: 26px; } .wh-strip { padding: 16px 16px 4px; } .wh-part, .wh-main { padding: 16px; } }
+/* Problem Suggestions. One row is when, what, and its tags at the right. */
+.cf-panel { padding: 18px 22px 20px; }
+.cf-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.cf-year { margin: 12px 0 4px; color: var(--ink); font: 400 21px/1.1 var(--serif); }
+.cf-year:first-child { margin-top: 0; }
+.cf-row { display: grid; grid-template-columns: 124px minmax(180px, 1fr) minmax(0, auto); gap: 4px 16px; align-items: start; margin: 0 -12px; padding: 9px 12px; border-radius: 10px; }
+/* The whole row is one thing to press, so its name and its tags read as one however far apart they are. */
+@media (hover: hover) { .cf-row:not(.open) { cursor: pointer; } .cf-row:not(.open):hover { background: var(--hover); } }
+.cf-when { color: var(--muted); font-size: 12.5px; line-height: 21px; }
+.cf-what { display: grid; gap: 5px; justify-items: start; min-width: 0; }
+/* Who and where, on one line. */
+.cf-who { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; min-width: 0; line-height: 21px; }
+.cf-who small { color: var(--muted); font-size: 12.5px; }
+.cf-title { padding: 0; border-radius: 6px; text-align: left; }
+.cf-title strong { font-weight: 600; }
+/* A row someone came for stops clear of the top of the window. */
+.cf-title { scroll-margin-top: 96px; }
+.cf-title:hover strong { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.cf-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; max-width: 400px; margin-top: -2px; }
+/* The kind of care is words, never a pill: a problem is a tag, a specialty is read. */
+.cf-cell { display: flex; min-width: 0; }
+.cf-spec { display: inline-flex; gap: 6px; align-items: center; min-width: 0; padding: 0; color: var(--ink); font-size: 12.5px; line-height: 18px; text-align: left; }
+.cf-spec svg:not(.caret) { flex: none; color: var(--muted); }
+.cf-spec.ask { margin: -3px -6px; padding: 3px 6px; border-radius: 6px; color: var(--muted); text-decoration: underline dashed #b3beb3; text-underline-offset: 4px; }
+.cf-spec.ask:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
+.cf-spec.ask .caret { margin-left: -2px; }
+.cf-done { padding: 40px; text-align: center; }
+.cf .cf-done h3 { margin: 0; font: 400 22px/1.2 var(--serif); }
+@media (max-width: 960px) and (min-width: 701px) { .cf-row { grid-template-columns: 112px minmax(180px, 1fr) minmax(0, auto); } .cf-tags { max-width: 290px; } }
+@media (max-width: 700px) { .cf .cf-row { grid-template-columns: minmax(0, 1fr); gap: 3px; margin: 0 -8px; padding: 10px 8px; } .cf-tags { justify-content: flex-start; max-width: none; margin-top: 4px; } .cf-tags:empty { display: none; } .cf-panel { padding: 16px; } }
+/* A row opened in its place: what was said and its records, under the name. */
+.cf-row.open { background: var(--soft); }
+.cf-open { grid-column: 2 / -1; min-width: 0; }
+.cf-open .tl-open { padding: 8px 0 4px; }
+.cf-open .visit-part { display: block; margin: 0; padding: 0 0 18px; border: 0; }
+/* The patient's own answer, with its pencil. */
+.cf-spec .iconbtn { width: 24px; height: 24px; margin: -3px 0; }
+/* What belongs to no visit, under the list. */
+.cf-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+/* Under a problem's story: what the records leave open. */
+.wh-checks { display: grid; gap: 12px; }
+.wh-checks > .hm-check { margin-top: 0; }
+.wh-checks:empty { display: none; }
+@media (max-width: 700px) { .cf-open { grid-column: 1; } }
+/* The pencil of an opened row sits on the line of the last tag, and the line stays as high as it was. */
+.cf-tags .tagend { display: inline-flex; align-items: center; gap: 4px; }
+.cf-tags .iconbtn { margin-block: -6px; }
+/* A problem with nothing on it yet. */
+.wh-none { display: grid; place-items: center; min-height: 180px; }
+.wh .wh-none h3 { margin: 0; color: var(--ink); font: 400 22px/1.2 var(--serif); }
+/* "Expand all" under what is left to check, as under the rows. */
+.hm-check > .th-more { height: auto; margin-top: 2px; padding: 4px 6px; }
+
+/* Beside the rows the panel is a look as high as the sheet of rows: the stops with no room wrap out of sight. */
+.pn-rail.fit { display: flex; flex-flow: column wrap; align-content: flex-start; gap: 18px 60px; margin: -6px -8px 0 0; padding: 6px 8px 0 0; overflow: clip; }
+.pn-rail.fit > li { width: 100%; }
+/* The line ends at the last stop that shows. */
+.pn-rail > li[data-last]::after { content: none; }
+/* Where the story goes on, the line stops a little under the last stop that shows, and three dots stand for what is left out, with how many beside them.
+   Under them is the one way to the rest: a button as wide as the panel, its arrow at its end. */
+.pn-rail[data-more] > li[data-last]::after { content: ""; position: absolute; left: 10px; top: 20px; bottom: 0; width: 2px; background: color-mix(in srgb, var(--green) 16%, transparent); }
+/* The line carries on from the rail into the dots: beside the rows it runs down to the dots above the button at the panel's foot, however much room that is. */
+.pn-dots { display: flex; flex-direction: column; align-items: center; align-self: flex-start; width: 22px; margin: -18px 0 2px; }
+.pn-dots::before { content: ""; flex: 1 0 8px; width: 2px; margin-bottom: 14px; background: color-mix(in srgb, var(--green) 16%, transparent); }
+.pn-dots > span { position: relative; display: grid; gap: 5px; justify-items: center; }
+.pn-dots i { width: 4px; height: 4px; border-radius: 50%; background: color-mix(in srgb, var(--green) 34%, transparent); }
+.pn-dots small { position: absolute; left: 25px; top: 50%; translate: 0 -50%; white-space: nowrap; }
+.mx-side .pn-dots { flex: 1 0 auto; margin: -16px 0 4px; }
+.th-peek { grid-template-rows: minmax(0, 1fr); }
+/* A stop with no room for its words is shown without them. While the stops are measured, every one has its words. */
+.pn-rail:not(.measure) > li.brief .pn-words { display: none; }
+.pn .pn-whole { justify-content: space-between; width: 100%; }
+.mx-open .pn .pn-whole { align-self: flex-start; width: auto; min-width: 280px; }
+@media (max-width: 700px) { .mx-open .pn .pn-whole { width: 100%; min-width: 0; } }
+/* The name, and Make Report as a quiet line at the end of its line. Under a row the order stands where the name would. */
+.pn-top { display: flex; gap: 8px 14px; align-items: baseline; justify-content: space-between; }
+.pn-top h2 { min-width: 0; }
+.pn-top > .th-order { margin: -4px -6px -2px; }
+/* Its words stand on the name's baseline, so it is a line of words with its icon set into it, not a row of two things. It adds no height to the name's line:
+   what is under the name is as far down for a problem as for a kind of care. */
+.pn-report { display: inline-block; flex: none; margin-block: -8px; white-space: nowrap; }
+.pn-report svg { margin-right: 6px; vertical-align: -2.5px; }
+.pn-tied { white-space: nowrap; }
+.mx-side .pn-whole { margin-top: auto; }
+/* A stop of the Whole Story opened under itself: what was said and its records. Its arrow turns down. */
+button.pn-node > svg { transition: transform .15s; }
+button.pn-node[aria-expanded="true"] > svg { transform: rotate(90deg); }
+/* An opened stop: one soft box under it, and the line goes on beside it. */
+.wh-open { container-type: inline-size; min-width: 0; margin-top: 12px; padding: 16px 18px; border-radius: 12px; background: var(--soft); }
+/* The box is as wide as the story's column, not the window: with too little room for two columns, the words come first and the records under them.
+   Where a record's row is too narrow to hold its action beside the date, the action has a line of its own. */
+@container (max-width: 520px) { .wh-open .tl-open { grid-template-columns: minmax(0, 1fr); gap: 0; } .wh-open .tl-words > :is(.visit-source, .visit-quote, .tl-mywords):last-child { margin-bottom: 14px; } }
+@container (max-width: 300px) { .wh-open .tl-files .tl-move { position: static; display: block; margin: -3px 0 6px 46px; opacity: 1; } }
+.wh-open .tl-open { padding: 0; }
+/* What an opened stop is filed under: its problem tags, then its kind of care, each changed right there. */
+.wh-told { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 14px; }
+.wh-told .cf-tags { justify-content: flex-start; max-width: none; margin: 0; }
+.wh-open .visit-part { display: block; margin: 0; padding: 0 0 18px; border: 0; }
+.pn-rail > li.told .pn-words { display: none; }
+/* How something tried went is asked on one quiet line. */
+.wh-rail .hm-went { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.wh-rail .hm-seg { gap: 6px; padding: 0; background: none; }
+.wh-rail .hm-seg button { padding: 2px 11px; border: 1px solid var(--line); border-radius: 999px; font-size: 12.5px; }
+.wh-rail .hm-seg button:hover { background: var(--hover); }
+.wh-rail .hm-seg button[aria-pressed="true"] { border-color: var(--green); box-shadow: none; }
+
+/* The years, quiet until asked. At rest: the first year, a few between and Today, in the title's serif, and a faint mark where the other years begin. */
+[data-years] { position: relative; touch-action: pan-y; -webkit-touch-callout: none; }
+.th-years { position: relative; height: 26px; font-family: var(--serif); white-space: nowrap; }
+.th-years b { position: absolute; top: 5px; color: var(--muted); font-size: 13.5px; font-weight: 400; line-height: 20px; overflow-wrap: normal; transition: opacity .14s; }
+.th-years .today { right: 0; }
+.th-years u { position: absolute; top: 13px; width: 1px; height: 5px; margin-left: -0.5px; border-radius: 1px; background: color-mix(in srgb, var(--muted) 42%, transparent); transition: opacity .14s; }
+.th-years .under { opacity: 0; }
+/* Asked: one thin line falls through every row, and the month stands under it. */
+.th-years .said { top: 5px; z-index: 1; transform: translateX(-50%); color: var(--ink); font-size: 15.5px; pointer-events: none; }
+.th-hair { position: absolute; z-index: 1; bottom: calc(100% - 5px); width: 1px; margin-left: -0.5px; background: color-mix(in srgb, var(--green) 62%, transparent); pointer-events: none; }
+/* The foot stays in view under a long list, so the month can always be read. */
+.th-foot { z-index: 2; pointer-events: none; }
+/* While a month is asked for, the foot stays in view under a long list, so it can always be read. */
+.th-foot:has(.th-years.asked) { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--paper) 8px); }
+/* On a phone nothing is written at rest: a finger pressed and held on the lines is the only way the month is said. */
+@media (max-width: 700px) { .th-years > b:not(.said), .th-years > u { display: none; } .th-years { height: 24px; } .wh-strip .th-years:not(.asked) { height: 6px; } }
+/* What an opened stop's record says whole is not said twice. */
+/* The order a list of what happened is read in: one quiet button that says it and turns it round. */
+.th-order { gap: 6px; margin-inline: -6px; padding: 5px 6px; border-radius: 7px; color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.th-order:hover { color: var(--ink); }
+.pn > .th-order { justify-self: start; align-self: flex-start; margin: -4px -6px -2px; }
+/* The order button shares the first year's line, at its right end. */
+.wh-top { position: relative; z-index: 1; display: flex; justify-content: flex-end; height: 24px; margin: 0 0 -24px; pointer-events: none; }
+.wh-top > * { pointer-events: auto; }
+.cmp-pick button.th-order { min-height: 0; margin-left: auto; margin-right: -6px; padding: 5px 6px; align-self: center; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; }
+.cmp-pick button.th-order:hover { background: none; color: var(--ink); }
+/* An opened row whose record says nothing more beside it starts its records at the left, as wide as a record and no wider. In a stop's box they fill the box. */
+.cf-open .tl-open.bare .tl-files, .cf-open .tl-open:not(:has(.tl-words > :not(.tl-mywords))) .tl-files { max-width: 440px; }
+:is(.wh-open, .cf-open) .tl-open:not(:has(.tl-words > :not(.tl-mywords))) { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+:is(.wh-open, .cf-open) .tl-open:not(:has(.tl-words > :not(.tl-mywords))) .tl-words { order: 2; }
+/* On a phone the order is its two arrows beside the switch. */
+@media (max-width: 700px) { .cmp-pick .th-order span { display: none; } }
+/* In a short window beside the rows, the page ends close under its cards, so nothing scrolls but them. */
+@media (min-width: 1280px) and (max-height: 790px) { .hx { margin-bottom: -36px; } }
+@media (max-width: 700px) { .cf-title-row .th-order span { display: none; } }

@@ -27,7 +27,7 @@ export const specialties = [
   ["Urgent Care", /\burgent care/i],
   ["Emergency", /\bemergen/i],
   ["Surgery", /\bsurg(ery|ical|eon)/i],
-  ["Imaging", /\bradiolog|\bimaging\b/i],
+  ["Radiology", /\bradiolog|\bimaging\b/i],
   ["Lab", /\blab(oratory)?\b|\bpatholog/i],
   ["Pediatrics", /\bpediatr/i],
   ["Primary Care", /\bprimary care|\bfamily (med|pract)|\binternal med|\bgeneral pract/i],

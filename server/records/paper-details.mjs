@@ -192,7 +192,7 @@ function noteAuthors(lines) {
 }
 const specialtyNames = [[/orthop/i, "Orthopedics"], [/sports medicine/i, "Sports medicine"], [/cardio/i, "Cardiology"], [/dermat/i, "Dermatology"], [/neuro/i, "Neurology"], [/gastro|digestive/i, "Gastroenterology"],
   [/pediatric/i, "Pediatrics"], [/obstet|gyn|women/i, "Women's health"], [/family medicine|primary care|internal medicine/i, "Primary care"], [/urgent care/i, "Urgent care"], [/emergency/i, "Emergency"],
-  [/physical therapy|rehab/i, "Physical therapy"], [/psychiat|behavioral health|mental health/i, "Mental health"], [/ophthalm|optom|\beye\b/i, "Eye care"], [/radiology|imaging/i, "Imaging"], [/oncolog|cancer/i, "Oncology"],
+  [/physical therapy|rehab/i, "Physical therapy"], [/psychiat|behavioral health|mental health/i, "Mental health"], [/ophthalm|optom|\beye\b/i, "Eye care"], [/radiology|imaging/i, "Radiology"], [/oncolog|cancer/i, "Oncology"],
   [/endocrin/i, "Endocrinology"], [/rheumat/i, "Rheumatology"], [/pulmon/i, "Pulmonology"], [/urolog/i, "Urology"], [/otolaryng|\bent\b/i, "Ear, nose and throat"], [/allerg/i, "Allergy"]];
 // A department named after its specialty, such as "Medical Center Orthopedics".
 function specialtyIn(place) {

@@ -32,7 +32,7 @@ try {
   setTimeout(() => { for (const load of popupFiles) void load().catch(() => {}); }, 1500);
   if (home && asked.size) {
     const source = /^[\w-]+$/.exec(asked.get("source") || "")?.[0], importing = asked.get("import");
-    await router.navigate({ to: source || importing || asked.has("gather") || !db().demo ? "/records" : "/map", search: source && source !== "all" ? { source } : {}, replace: true });
+    await router.navigate({ to: source || importing || asked.has("gather") || !db().demo ? "/records" : "/health", search: source && source !== "all" ? { source } : {}, replace: true });
     if (importing) openPopup("confirmImport", { importKey: importing });
     if (asked.has("gather")) openPopup("refresh", { returned: true });
     if (asked.has("syncError")) note(asked.get("syncError")!);

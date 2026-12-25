@@ -13,7 +13,7 @@ import { kindNames, looks } from "../map/words.ts";
 import { calendarOf, dayName, fitOf, monthName, type Day, type Mark, type Month, type Within } from "./calendar.ts";
 import { bandPath, sankeyOf, type Flow } from "./flow.ts";
 import { nameOf, Opening, useAll, useWidth, type All } from "./parts.tsx";
-import { backAt, backBy, endOf, monthOf, rangeOf, stripOf, windowOf, backOfYear, blocksOf } from "./strip.ts";
+import { backAt, backBy, endOf, monthAt, monthOf, rangeOf, stripOf, windowOf, backOfYear, blocksOf } from "./strip.ts";
 
 const words: Partial<Record<EventKind, [string, string]>> = { visit: ["Appointment", "Appointments"], scan: ["Scan", "Scans"], injury: ["Injury", "Injuries"], treatment: ["Treatment", "Treatments"], note: ["My Note", "My Notes"] };
 // "X-Ray" is never broken at its hyphen.
@@ -84,6 +84,8 @@ function Through({ days, today, back, onMove }: { days: string[]; today: string;
   const [held, setHeld] = useState(false), [said, setSaid] = useState(false), timer = useRef(0);
   // The ring is for the keyboard: a press gives the window the keys without drawing one.
   const [ring, setRing] = useState(false);
+  // The years are quiet until asked: where a mouse points, one thin line falls through the band and the month is named under it.
+  const [point, setPoint] = useState<number | null>(null);
   useEffect(() => () => clearTimeout(timer.current), []);
   if (!plan || !width) return <div ref={box} className="cal-strip" />;
   const win = windowOf(plan, back), name = rangeOf(today, back), px = (part: number) => Math.round(part * width);
@@ -98,13 +100,19 @@ function Through({ days, today, back, onMove }: { days: string[]; today: string;
     clearTimeout(timer.current); setSaid(true); timer.current = window.setTimeout(() => setSaid(false), 2000); };
   // Pressing a year's number shows that year, January to December.
   const year = (which: number) => { onMove(backOfYear(plan, today, which)); clearTimeout(timer.current); setSaid(true); setRing(false); timer.current = window.setTimeout(() => setSaid(false), 2000); };
+  // The line and the month are for the band. On the row of years a year is its own name, and pressing it shows that year.
+  const over = (e: PointerEvent<HTMLDivElement>) => { if (e.pointerType === "touch") return; const x = e.clientX - e.currentTarget.getBoundingClientRect().left; setPoint(x < 0 || x > width || (e.target as Element).closest(".cal-strip-years") ? null : x); };
+  // While the months in view are named over the band, nothing is named under it.
+  const asked = point !== null && !held && !said, mid = asked ? Math.max(38, Math.min(width - 38, point)) : 0, under = (from: number, to: number) => asked && to > mid - 46 && from < mid + 46 ? " under" : "", month = asked ? monthAt(plan, point / width) : "";
   // A press keeps the keyboard on the window, so the arrow keys carry on from where the pointer left it.
-  return <div ref={box} className={"cal-strip" + (held ? " moving" : "")}>
+  return <div ref={box} className={"cal-strip" + (held ? " moving" : "")} onPointerMove={over} onPointerLeave={() => setPoint(null)}>
     <div className="cal-strip-hit" onMouseDown={(e) => e.preventDefault()} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}><div className="cal-strip-track">
-      {plan.years.slice(1).map((year) => <i key={year.year} className={"cut" + (year.label ? " named" : "")} style={{ left: px(year.at) }} />)}<span className="cal-strip-days">{blocksOf(plan.ticks.map((tick) => Math.max(3, Math.min(width - 5, px(tick))))).map((block) => block.wide > 2 ? <i key={block.at} className="many" style={{ left: block.at, width: block.wide }} /> : <i key={block.at} style={{ left: block.at }} />)}</span>
+      <span className="cal-strip-days">{blocksOf(plan.ticks.map((tick) => Math.max(3, Math.min(width - 5, px(tick))))).map((block) => block.wide > 2 ? <i key={block.at} className="many" style={{ left: block.at, width: block.wide }} /> : <i key={block.at} style={{ left: block.at }} />)}</span>
       <div ref={frame} className={"cal-strip-win" + (ring ? " ring" : "")} onFocus={() => { if (!grab.current) setRing(true); }} role="slider" tabIndex={0} aria-label="Months Shown" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={plan.most} aria-valuenow={plan.most - back} aria-valuetext={name} style={{ left: px(win.at), width: px(win.at + win.wide) - px(win.at) }} onKeyDown={keys} />
       {said && <b style={{ left: Math.max(72, Math.min(width - 72, px(win.at + win.wide / 2))) }}>{name}</b>}</div></div>
-    <div className="cal-strip-years" aria-hidden="true">{plan.years.map((one) => <span key={one.year} className={one.at ? undefined : "first"} style={{ left: px(one.at), width: px(one.at + one.wide) - px(one.at) }} onClick={() => year(one.year)}>{one.label && one.year}</span>)}</div></div>;
+    {asked && <span className="cal-strip-hair" style={{ left: point }} />}
+    <div className="cal-strip-years" aria-hidden="true">{plan.years.map((one) => <span key={one.year} className={(one.label ? "named" : one.mark && px(one.at) <= width - 50 ? "mark" : "") + under(px(one.at), px(one.at) + (one.label ? 34 : 0))} style={{ left: px(one.at), width: px(one.at + one.wide) - px(one.at) }} onClick={() => year(one.year)}>{one.label && one.year}</span>)}
+      <b className={"today" + under(width - 42, width)}>Today</b>{asked && <b className="said" style={{ left: mid }}>{monthName(month, "short") + " " + month.slice(0, 4)}</b>}</div></div>;
 }
 
 // What a dot opened: where its card goes, and whether a press is holding it open.

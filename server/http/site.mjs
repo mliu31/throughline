@@ -22,7 +22,7 @@ export default async ({ profiles, save, dir }, { routes, auth, port }) => {
     "/throughline.png": ["throughline.png", "image/png"],
   };
   // The pages (web/). `npm run dev` hands out the source as it is edited. Otherwise it is what `npm run build` made.
-  const built = path.join(root, "dist"), pages = new Set(["/", "/overview", "/map", "/timeline", "/specialty", "/journal", "/briefs", "/report", "/records", "/wrapped"]);
+  const built = path.join(root, "dist"), pages = new Set(["/", "/overview", "/map", "/timeline", "/specialty", "/journal", "/briefs", "/report", "/records", "/wrapped", "/health"]);
   let vite = null;
   async function page(req, res, send) {
     const file = path.join(vite ? path.join(root, "web") : built, "index.html");

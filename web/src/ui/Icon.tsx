@@ -29,6 +29,7 @@ const paths = {
   back: '<path d="M20 12H5m6-6-6 6 6 6"/>',
   external: '<path d="M7 17 18 6M7 6h11v11"/>',
   down: '<path d="m7 10 5 5 5-5"/>',
+  sort: '<path d="M8 19V5M4.5 8.5 8 5l3.5 3.5M16 5v14m-3.5-3.5L16 19l3.5-3.5"/>',
   refresh: '<path d="M19.25 15.88A8 8 0 1 1 12 4.5c2.2 0 4.3.9 5.9 2.4L20 9M20 4.5V9h-4.5"/>',
   next: '<path d="m9 6 6 6-6 6"/>',
   prev: '<path d="m15 6-6 6 6 6"/>',

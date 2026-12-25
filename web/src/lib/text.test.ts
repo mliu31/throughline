@@ -22,5 +22,7 @@ test("a preview leaves out a note's own marks, and nothing else", () => {
 test("no page address has room for what someone types in a search box", async () => {
   const { readFileSync } = await import("node:fs"), read = (file: string) => readFileSync(new URL("../" + file, import.meta.url), "utf8");
   for (const keys of read("router.tsx").matchAll(/words\(raw, \[([^\]]*)\]\)/g)) assert.doesNotMatch(keys[1]!, /search|text|query/);
-  assert.doesNotMatch(read("nav.ts").match(/interface TimelineSearch[^}]*}/)![0], /search\?/);
+  const kept = [...read("nav.ts").matchAll(/interface \w+Search[^}]*}/g)];
+  assert.ok(kept.length >= 3);
+  for (const [one] of kept) assert.doesNotMatch(one, /\b(?:search|text|query|words)\??:/);
 });

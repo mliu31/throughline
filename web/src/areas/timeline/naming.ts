@@ -6,10 +6,12 @@ import { grouped } from "../map/words.ts";
 
 const dated = /^\s*\d{1,4}[./-]\d{1,2}[./-]\d{2,4}\s*(?:[-–:]\s*)?/, letters = "PA(?:-C)?|MD|DO|NP|RN|PT|DPT|OTR?|PhD|PsyD|DC|LMT|ATC?|SLP";
 const person = new RegExp(`^([A-Za-z][A-Za-z .'’-]*?,? (?:${letters}))(?: at .+)?$`), shortForms: [RegExp, string][] = [[/\bhw\b/gi, "homework"], [/\bappts\b/gi, "appointments"], [/\bappt\b/gi, "appointment"]];
+// The name a camera, phone or scanner gives a picture ("IMG_2325", "Scan 12", "PXL_20240102_1234") says nothing of what it is.
+const fromCamera = /^(?:img|dsc[nf]?|pxl|mvimg|pict|p|scan(?:ned)?(?: ?doc(?:ument)?)?|image|photo|picture|screen ?shot|camscanner|doc(?:ument)?|untitled|file)?[\s_.()\-\d]*$/i;
 // A paper is named by what it is. Its file name often starts with the day and ends with who signed it, and the row says both of those itself.
 function paperName(title: string): string {
-  const parts = title.replace(dated, "").split(/\s+[-–]\s+/).map((part) => part.trim()).filter(Boolean), own = parts.filter((part) => !person.test(part));
-  if (!own.length) return parts[0] ? "Notes From " + person.exec(parts[0])![1] : "Paper Record";
+  const parts = title.replace(dated, "").split(/\s+[-–]\s+/).map((part) => part.trim()).filter(Boolean), own = parts.filter((part) => !person.test(part) && !fromCamera.test(part)), by = parts.find((part) => person.test(part));
+  if (!own.length) return by ? "Notes From " + person.exec(by)![1] : "Paper Record";
   const text = shortForms.reduce((said, [short, whole]) => said.replace(short, whole), own.join(": "));
   return titleCase(/\bviews?\b|\bunilateral\b|\bbilateral\b|\bcontrast\b/i.test(text) ? scanName(text) : recordTitle(text));
 }

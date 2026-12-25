@@ -6,7 +6,7 @@ import type { RecordNode } from "../../lib/types.ts";
 import { SourceField } from "../../ui/form.tsx";
 import { Button } from "../../ui/parts.tsx";
 import { clearFailure, closePopup, failure, note } from "../../ui/popup.tsx";
-import { isOnMap, showOnMap } from "../map/onMap.ts";
+import { hasProblem, showByProblem } from "../map/byProblem.ts";
 import { canMove } from "./record.ts";
 
 // Which health system a record is filed under. There is nothing to save until another one is picked.
@@ -37,7 +37,7 @@ export function Foot({ n }: { n: RecordNode }) {
   const db = useDb(), [opened, setOpened] = useState(""), [mapped, setMapped] = useState(false);
   useEffect(() => {
     let here = true;
-    isOnMap(n.id).then((yes) => { if (here) setMapped(yes); }, () => {});
+    hasProblem(n.id).then((yes) => { if (here) setMapped(yes); }, () => {});
     return () => { here = false; };
   }, [n.id, db]);
   const reveal = async () => {
@@ -46,6 +46,6 @@ export function Foot({ n }: { n: RecordNode }) {
   };
   return <>{canMove(db, n) && <FiledUnder n={n} />}
     <div className="rec-show"><Button icon="folder" onPress={reveal}>Show locally</Button>
-      {mapped && <Button icon="map" onPress={async () => { await showOnMap(n.id); closePopup(); }}>See by Problem</Button>}</div>
+      {mapped && <Button icon="problem" onPress={async () => { await showByProblem(n.id); closePopup(); }}>See by Problem</Button>}</div>
     {opened && <p className="meta rec-saved" role="status">{opened}</p>}</>;
 }
